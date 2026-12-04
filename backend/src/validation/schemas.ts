@@ -1,9 +1,19 @@
 import { z } from 'zod';
 
 export const SERVICE_TYPES = ['oath', 'hse', 'oath_and_hse', 'printing', 'printing_and_oath'] as const;
+export type ServiceType = (typeof SERVICE_TYPES)[number];
+export const SERVICE_TYPES_SET = new Set(SERVICE_TYPES);
+
 export const TIMING_PREFERENCES = ['weekday_daytime', 'evening', 'weekend', 'urgent_same_day'] as const;
+export type TimingPreference = (typeof TIMING_PREFERENCES)[number];
+
 export const ENQUIRY_STATUSES = ['received', 'contacted', 'confirmed', 'closed'] as const;
+export type EnquiryStatus = (typeof ENQUIRY_STATUSES)[number];
+export const ENQUIRY_STATUSES_SET = new Set(ENQUIRY_STATUSES);
+
 export const PROFILE_SECTIONS = ['education', 'certifications', 'projects', 'volunteering'] as const;
+export type ProfileSection = (typeof PROFILE_SECTIONS)[number];
+export const PROFILE_SECTIONS_SET = new Set(PROFILE_SECTIONS);
 
 const PHONE_REGEX = /^[0-9+\-().\s]+$/;
 

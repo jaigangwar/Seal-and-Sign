@@ -29,7 +29,7 @@ async function run() {
       .replace('ep-dry-credit-biboc5lc.c-5.ap-southeast-1.aws.neon.tech', ips[0])
       .replace('ep-dry-credit-biboc5lc-pooler.c-5.ap-southeast-1.aws.neon.tech', ips[0]);
   } catch (err) {
-    console.warn('DNS resolution failed, using original connection string:', err.message);
+    console.warn('DNS resolution failed, using original connection string:', err instanceof Error ? err.message : String(err));
   }
   
   const client = new pg.Client({

@@ -9,6 +9,10 @@ import {
   patchSiteSettingsSchema,
   PROFILE_SECTIONS,
   SERVICE_TYPES,
+  PROFILE_SECTIONS_SET,
+  SERVICE_TYPES_SET,
+  ProfileSection,
+  ServiceType,
 } from '../validation/schemas.js';
 
 export const contentRouter = Router();
@@ -166,8 +170,8 @@ contentRouter.get('/profile', async (_req, res) => {
 });
 
 contentRouter.post('/profile/:section', requireStaff, requireOwner, async (req, res) => {
-  const { section } = req.params;
-  if (!(PROFILE_SECTIONS as readonly string[]).includes(section)) {
+  const section = Array.isArray(req.params.section) ? req.params.section[0] : req.params.section;
+  if (!PROFILE_SECTIONS_SET.has(section as ProfileSection)) {
     return sendError(res, 404, 'not_found', { message: 'Unknown profile section.' });
   }
 
@@ -192,8 +196,9 @@ contentRouter.post('/profile/:section', requireStaff, requireOwner, async (req, 
 });
 
 contentRouter.patch('/profile/:section/:entryId', requireStaff, requireOwner, async (req, res) => {
-  const { section, entryId } = req.params;
-  if (!(PROFILE_SECTIONS as readonly string[]).includes(section) || !UUID_REGEX.test(entryId)) {
+  const section = Array.isArray(req.params.section) ? req.params.section[0] : req.params.section;
+  const entryId = Array.isArray(req.params.entryId) ? req.params.entryId[0] : req.params.entryId;
+  if (!PROFILE_SECTIONS_SET.has(section as ProfileSection) || !UUID_REGEX.test(entryId)) {
     return sendError(res, 404, 'not_found');
   }
 
@@ -248,8 +253,9 @@ contentRouter.patch('/profile/:section/:entryId', requireStaff, requireOwner, as
 });
 
 contentRouter.delete('/profile/:section/:entryId', requireStaff, requireOwner, async (req, res) => {
-  const { section, entryId } = req.params;
-  if (!(PROFILE_SECTIONS as readonly string[]).includes(section) || !UUID_REGEX.test(entryId)) {
+  const section = Array.isArray(req.params.section) ? req.params.section[0] : req.params.section;
+  const entryId = Array.isArray(req.params.entryId) ? req.params.entryId[0] : req.params.entryId;
+  if (!PROFILE_SECTIONS_SET.has(section as ProfileSection) || !UUID_REGEX.test(entryId)) {
     return sendError(res, 404, 'not_found');
   }
 
@@ -285,8 +291,8 @@ contentRouter.get('/services', async (req, res) => {
 });
 
 contentRouter.patch('/services/:serviceType', requireStaff, requireOwner, async (req, res) => {
-  const { serviceType } = req.params;
-  if (!(SERVICE_TYPES as readonly string[]).includes(serviceType)) {
+  const serviceType = Array.isArray(req.params.serviceType) ? req.params.serviceType[0] : req.params.serviceType;
+  if (!SERVICE_TYPES_SET.has(serviceType as ServiceType)) {
     return sendError(res, 404, 'not_found');
   }
 

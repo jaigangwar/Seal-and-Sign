@@ -5,7 +5,7 @@ import { hashRequestPayload } from '../utils/crypto.js';
 import { sendError, zodToFieldErrors } from '../utils/errors.js';
 import { createRateLimiter } from '../utils/rateLimit.js';
 import { verifyTurnstileToken } from '../utils/turnstile.js';
-import { createEnquirySchema, ENQUIRY_STATUSES, patchEnquirySchema } from '../validation/schemas.js';
+import { createEnquirySchema, ENQUIRY_STATUSES, patchEnquirySchema, ENQUIRY_STATUSES_SET, EnquiryStatus } from '../validation/schemas.js';
 
 export const enquiriesRouter = Router();
 
@@ -183,7 +183,7 @@ enquiriesRouter.get('/', requireStaff, async (req, res) => {
   const statusParam = typeof req.query.status === 'string' ? req.query.status.trim() : undefined;
   const cursorParam = typeof req.query.cursor === 'string' ? req.query.cursor.trim() : undefined;
 
-  if (statusParam && !(ENQUIRY_STATUSES as readonly string[]).includes(statusParam)) {
+  if (statusParam && !ENQUIRY_STATUSES_SET.has(statusParam as EnquiryStatus)) {
     return sendError(res, 422, 'validation_error', {
       fields: { status: 'Invalid status filter.' },
     });
@@ -266,7 +266,7 @@ enquiriesRouter.get('/', requireStaff, async (req, res) => {
 
 // GET /api/v1/enquiries/:enquiryId (Staff)
 enquiriesRouter.get('/:enquiryId', requireStaff, async (req, res) => {
-  const { enquiryId } = req.params;
+  const enquiryId = Array.isArray(req.params.enquiryId) ? req.params.enquiryId[0] : req.params.enquiryId;
   if (!UUID_REGEX.test(enquiryId)) {
     return sendError(res, 404, 'not_found');
   }
@@ -285,7 +285,7 @@ enquiriesRouter.get('/:enquiryId', requireStaff, async (req, res) => {
 
 // PATCH /api/v1/enquiries/:enquiryId (Staff)
 enquiriesRouter.patch('/:enquiryId', requireStaff, async (req, res) => {
-  const { enquiryId } = req.params;
+  const enquiryId = Array.isArray(req.params.enquiryId) ? req.params.enquiryId[0] : req.params.enquiryId;
   if (!UUID_REGEX.test(enquiryId)) {
     return sendError(res, 404, 'not_found');
   }
