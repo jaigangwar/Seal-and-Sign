@@ -33,7 +33,7 @@ INSERT INTO site_settings (
   NULL,
   NULL,
   NULL,
-  'Seal & Sign | Commissioner for Oaths & HSE Consulting Edmonton',
+  'Seal & Sign | Alberta Commissioner for Oaths & HSE',
   'Alberta Commissioner for Oaths, document printing, and workplace HSE & COR/SECOR consulting across Greater Edmonton. Evenings & weekends by arrangement.',
   1
 )
