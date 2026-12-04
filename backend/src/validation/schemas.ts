@@ -1,0 +1,183 @@
+import { z } from 'zod';
+
+export const SERVICE_TYPES = ['oath', 'hse', 'oath_and_hse', 'printing', 'printing_and_oath'] as const;
+export const TIMING_PREFERENCES = ['weekday_daytime', 'evening', 'weekend', 'urgent_same_day'] as const;
+export const ENQUIRY_STATUSES = ['received', 'contacted', 'confirmed', 'closed'] as const;
+export const PROFILE_SECTIONS = ['education', 'certifications', 'projects', 'volunteering'] as const;
+
+const PHONE_REGEX = /^[0-9+\-().\s]+$/;
+
+function countDigits(value: string): number {
+  return (value.match(/\d/g) || []).length;
+}
+
+const optionalTrimmedString = (max: number) =>
+  z.preprocess(
+    (v) => (typeof v === 'string' && v.trim() === '' ? undefined : typeof v === 'string' ? v.trim() : v),
+    z.string().max(max).optional()
+  );
+
+export const createEnquirySchema = z
+  .object({
+    serviceType: z.enum(SERVICE_TYPES, {
+      errorMap: () => ({ message: 'Please choose a valid service.' }),
+    }),
+    contactName: z
+      .string({ required_error: 'Please enter your name.' })
+      .trim()
+      .min(2, 'Name must be at least 2 characters.')
+      .max(100, 'Name must be 100 characters or fewer.'),
+    contactEmail: z.preprocess(
+      (v) => (typeof v === 'string' && v.trim() === '' ? undefined : typeof v === 'string' ? v.trim() : v),
+      z
+        .string()
+        .email('Please enter a valid email address.')
+        .max(254, 'Email must be 254 characters or fewer.')
+        .optional()
+    ),
+    contactPhone: z.preprocess(
+      (v) => (typeof v === 'string' && v.trim() === '' ? undefined : typeof v === 'string' ? v.trim() : v),
+      z
+        .string()
+        .max(25, 'Phone number must be 25 characters or fewer.')
+        .regex(PHONE_REGEX, 'Phone number contains invalid characters.')
+        .refine((v) => {
+          const digits = countDigits(v);
+          return digits >= 10 && digits <= 15;
+        }, 'Phone number must contain 10 to 15 digits.')
+        .optional()
+    ),
+    serviceArea: optionalTrimmedString(100),
+    timingPreference: z.preprocess(
+      (v) => (typeof v === 'string' && v.trim() === '' ? undefined : v),
+      z.enum(TIMING_PREFERENCES).optional()
+    ),
+    message: z.preprocess(
+      (v) => (typeof v === 'string' && v.trim() === '' ? undefined : typeof v === 'string' ? v.trim() : v),
+      z
+        .string()
+        .min(10, 'Message must be at least 10 characters if provided.')
+        .max(1500, 'Message must be 1500 characters or fewer.')
+        .optional()
+    ),
+    turnstileToken: z.string().optional(),
+  })
+  .superRefine((data, ctx) => {
+    if (!data.contactEmail && !data.contactPhone) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['contactPhone'],
+        message: 'Provide at least an email address or a phone number.',
+      });
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['contactEmail'],
+        message: 'Provide at least an email address or a phone number.',
+      });
+    }
+  });
+
+// ISO 8601 with explicit offset (e.g. 2026-11-26T18:00:00-07:00 or Z)
+const ISO_OFFSET_REGEX =
+  /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d{1,3})?)?(Z|[+-]\d{2}:\d{2})$/;
+
+export const patchEnquirySchema = z
+  .object({
+    version: z.number().int().min(1),
+    status: z.enum(ENQUIRY_STATUSES),
+    scheduledAt: z
+      .string()
+      .regex(ISO_OFFSET_REGEX, 'scheduledAt must be an ISO 8601 date-time with an explicit timezone offset.')
+      .optional(),
+    meetingLocation: z.string().trim().min(1).max(250).optional(),
+    agreedFeeCadCents: z.number().int().min(0).max(100_000_000).optional(),
+  })
+  .superRefine((data, ctx) => {
+    if (data.status === 'confirmed') {
+      if (!data.scheduledAt || Number.isNaN(Date.parse(data.scheduledAt))) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['scheduledAt'],
+          message: 'Agreed appointment date & time is required when confirming.',
+        });
+      }
+      if (!data.meetingLocation || data.meetingLocation.trim().length === 0) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['meetingLocation'],
+          message: 'Agreed meeting location is required when confirming.',
+        });
+      }
+      if (data.agreedFeeCadCents === undefined || data.agreedFeeCadCents === null) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['agreedFeeCadCents'],
+          message: 'Agreed fee (in Canadian cents) is required when confirming.',
+        });
+      }
+    }
+  });
+
+export const loginSchema = z.object({
+  email: z.string().trim().email('Valid email is required.'),
+  password: z.string().min(1, 'Password is required.'),
+});
+
+const nullableHttpsUrl = z.preprocess(
+  (v) => (typeof v === 'string' && v.trim() === '' ? null : v),
+  z
+    .string()
+    .url('Must be a valid URL.')
+    .refine((u) => u.startsWith('https://'), 'URL must start with https://')
+    .nullable()
+    .optional()
+);
+
+export const patchSiteSettingsSchema = z.object({
+  version: z.number().int().min(1),
+  businessName: z.string().trim().min(2).max(100).optional(),
+  tagline: z.string().trim().max(160).nullable().optional(),
+  contactPhone: z.string().trim().min(7).max(25).optional(),
+  contactEmail: z.string().trim().email().max(254).optional(),
+  serviceAreaText: z.string().trim().max(160).nullable().optional(),
+  businessHours: z.record(z.string(), z.string()).nullable().optional(),
+  socialLinks: z
+    .object({
+      facebook: nullableHttpsUrl,
+      google: nullableHttpsUrl,
+      linkedin: nullableHttpsUrl,
+    })
+    .optional(),
+  seo: z
+    .object({
+      metaTitle: z.string().trim().max(60).nullable().optional(),
+      metaDescription: z.string().trim().max(160).nullable().optional(),
+    })
+    .optional(),
+});
+
+export const createProfileEntrySchema = z.object({
+  title: z.string().trim().min(2).max(160),
+  organisation: z.string().trim().max(160).nullable().optional(),
+  year: z.number().int().min(1950).max(2100).nullable().optional(),
+  summary: z.string().trim().max(500).nullable().optional(),
+  sortOrder: z.number().int().min(0).max(1000).optional(),
+});
+
+export const patchProfileEntrySchema = z.object({
+  version: z.number().int().min(1),
+  title: z.string().trim().min(2).max(160).optional(),
+  organisation: z.string().trim().max(160).nullable().optional(),
+  year: z.number().int().min(1950).max(2100).nullable().optional(),
+  summary: z.string().trim().max(500).nullable().optional(),
+  sortOrder: z.number().int().min(0).max(1000).optional(),
+});
+
+export const patchServiceSchema = z.object({
+  version: z.number().int().min(1),
+  displayName: z.string().trim().min(2).max(80).optional(),
+  description: z.string().trim().max(1000).nullable().optional(),
+  startingPriceCadCents: z.number().int().min(0).max(100_000_000).nullable().optional(),
+  documentExamples: z.string().trim().max(1000).nullable().optional(),
+  isVisible: z.boolean().optional(),
+});

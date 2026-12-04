@@ -1,0 +1,31 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    background-color: #FAF6EF;
+    color: #1C1510;
+  }
+
+  body {
+    background-color: #FAF6EF;
+    background-image:
+      radial-gradient(circle at 85% 12%, rgba(236, 206, 168, 0.45) 0%, rgba(250, 246, 239, 0) 48%),
+      radial-gradient(circle at 10% 45%, rgba(242, 229, 208, 0.4) 0%, rgba(250, 246, 239, 0) 45%);
+    color: #1C1510;
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+    -webkit-font-smoothing: antialiased;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.editorial-card {
+  background-color: #FFFDF9;
+  border: 1px solid #E6DDD0;
+  box-shadow: 0 8px 28px -12px rgba(28, 21, 16, 0.07);
+}
