@@ -22,8 +22,8 @@ const config: Config = {
         hairline: '#E6DDD0',
       },
       fontFamily: {
-        serif: ['var(--font-playfair)', 'Georgia', 'serif'],
-        sans: ['var(--font-jakarta)', 'system-ui', 'sans-serif'],
+        serif: ['Georgia', 'Times New Roman', 'serif'],
+        sans: ['Arial', 'Helvetica', 'sans-serif'],
       },
       boxShadow: {
         editorial: '0 10px 34px -12px rgba(28, 21, 16, 0.08)',

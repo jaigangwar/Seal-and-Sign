@@ -1,23 +1,7 @@
 import type { Metadata } from 'next';
-import { Playfair_Display, Plus_Jakarta_Sans } from 'next/font/google';
 import './globals.css';
 import { fetchSiteSettings } from '@/lib/api';
 import { JsonLd } from '@/components/JsonLd';
-
-const playfair = Playfair_Display({
-  subsets: ['latin'],
-  weight: ['500', '600', '700'],
-  style: ['normal', 'italic'],
-  variable: '--font-playfair',
-  display: 'swap',
-});
-
-const jakarta = Plus_Jakarta_Sans({
-  subsets: ['latin'],
-  weight: ['400', '500', '600', '700'],
-  variable: '--font-jakarta',
-  display: 'swap',
-});
 
 export async function generateMetadata(): Promise<Metadata> {
   const settings = await fetchSiteSettings();
@@ -58,7 +42,7 @@ export default async function RootLayout({
   const settings = await fetchSiteSettings();
 
   return (
-    <html lang="en-CA" className={`${playfair.variable} ${jakarta.variable}`}>
+    <html lang="en-CA">
       <body className="min-h-screen font-sans text-espresso antialiased">
         <JsonLd settings={settings} />
         {children}
