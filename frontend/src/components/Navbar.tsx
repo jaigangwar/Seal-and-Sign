@@ -3,9 +3,8 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { Phone, Mail, Menu, X, ArrowRight } from 'lucide-react';
+import { Menu, X, ArrowRight } from 'lucide-react';
 import type { SiteSettings } from '@/lib/defaults';
-import { cleanPhoneHref } from '@/lib/format';
 
 interface NavbarProps {
   settings: SiteSettings;
@@ -15,15 +14,13 @@ export function Navbar({ settings }: NavbarProps) {
   const pathname = usePathname();
   const [mobileOpen, setMobileOpen] = useState(false);
 
-  const phoneHref = `tel:${cleanPhoneHref(settings.contactPhone)}`;
-  const emailHref = `mailto:${settings.contactEmail}`;
-
   const navLinks = [
     { href: '/', label: 'Home' },
     { href: '/document-services', label: 'Document Services' },
     { href: '/hse-consulting', label: 'HSE Consulting' },
-    { href: '/#coverage', label: 'Edmonton Coverage' },
-    { href: '/#faq', label: 'Questions & Legal' },
+    { href: '/about', label: 'About Us' },
+    { href: '/#coverage', label: 'Coverage' },
+    { href: '/#faq', label: 'FAQ' },
   ];
 
   const ctaHref =
@@ -32,37 +29,7 @@ export function Navbar({ settings }: NavbarProps) {
       : '/document-services#enquiry-form';
 
   return (
-    <header className="sticky top-0 z-40 border-b border-hairline/90 bg-ivory/92 backdrop-blur-md">
-      {/* Top editorial utility strip */}
-      <div className="hidden border-b border-hairline/70 bg-linen/70 md:block">
-        <div className="mx-auto flex max-w-7xl items-center justify-between px-6 py-2 text-xs text-taupe">
-          <div className="flex items-center gap-3">
-            <span className="inline-flex items-center gap-1.5 font-semibold text-brass">
-              <span className="h-1.5 w-1.5 rounded-full bg-gold" />
-              Edmonton • Alberta
-            </span>
-            <span className="text-hairline">|</span>
-            <span>Appointments by arrangement • Evenings &amp; weekends available</span>
-          </div>
-          <div className="flex items-center gap-5 font-medium text-bark">
-            <a
-              href={phoneHref}
-              className="inline-flex items-center gap-1.5 transition hover:text-brass"
-            >
-              <Phone className="h-3.5 w-3.5 text-brass" />
-              {settings.contactPhone}
-            </a>
-            <a
-              href={emailHref}
-              className="inline-flex items-center gap-1.5 transition hover:text-brass"
-            >
-              <Mail className="h-3.5 w-3.5 text-brass" />
-              {settings.contactEmail}
-            </a>
-          </div>
-        </div>
-      </div>
-
+    <header className="sticky top-0 z-40 border-b border-hairline/90 bg-ivory/95 backdrop-blur-md">
       {/* Main navigation bar */}
       <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-3.5 sm:px-6">
         <Link href="/" className="group flex items-center gap-3">
@@ -87,7 +54,7 @@ export function Navbar({ settings }: NavbarProps) {
         </Link>
 
         {/* Desktop navigation */}
-        <nav aria-label="Primary navigation" className="hidden items-center gap-7 lg:flex">
+        <nav aria-label="Primary navigation" className="hidden items-center gap-5 lg:flex xl:gap-7">
           {navLinks.map((link) => {
             const isActive =
               link.href === '/'
@@ -97,7 +64,8 @@ export function Navbar({ settings }: NavbarProps) {
               <Link
                 key={link.href}
                 href={link.href}
-                className={`text-sm font-medium transition ${
+                aria-current={isActive ? 'page' : undefined}
+                className={`whitespace-nowrap py-3 text-sm font-medium transition ${
                   isActive
                     ? 'text-espresso underline decoration-gold decoration-2 underline-offset-8'
                     : 'text-taupe hover:text-espresso'
@@ -110,19 +78,12 @@ export function Navbar({ settings }: NavbarProps) {
         </nav>
 
         {/* Desktop right actions */}
-        <div className="hidden items-center gap-3 md:flex">
-          <a
-            href={phoneHref}
-            className="inline-flex items-center gap-2 rounded-full border border-hairline bg-cream px-4 py-2.5 text-sm font-semibold text-espresso shadow-sm transition hover:border-gold/60 hover:bg-white"
-          >
-            <Phone className="h-3.5 w-3.5 text-brass" />
-            {settings.contactPhone}
-          </a>
+        <div className="ml-auto hidden items-center sm:flex lg:ml-0">
           <Link
             href={ctaHref}
             className="inline-flex items-center gap-2 rounded-full bg-espresso px-5 py-2.5 text-sm font-semibold text-ivory shadow-sm transition hover:bg-bark"
           >
-            Arrange Appointment
+            Request an appointment
             <ArrowRight className="h-4 w-4" />
           </Link>
         </div>
@@ -132,8 +93,9 @@ export function Navbar({ settings }: NavbarProps) {
           type="button"
           onClick={() => setMobileOpen((v) => !v)}
           aria-expanded={mobileOpen}
+          aria-controls="mobile-navigation"
           aria-label="Toggle navigation menu"
-          className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-hairline bg-cream text-espresso lg:hidden"
+          className="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-hairline bg-cream text-espresso lg:hidden"
         >
           {mobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
         </button>
@@ -141,8 +103,8 @@ export function Navbar({ settings }: NavbarProps) {
 
       {/* Mobile drawer */}
       {mobileOpen && (
-        <div className="border-t border-hairline bg-cream px-5 py-5 lg:hidden">
-          <nav aria-label="Mobile navigation" className="flex flex-col gap-3">
+        <div className="max-h-[calc(100dvh-72px)] overflow-y-auto border-t border-hairline bg-cream px-5 py-5 lg:hidden">
+          <nav id="mobile-navigation" aria-label="Mobile navigation" className="flex flex-col gap-3">
             {navLinks.map((link) => (
               <Link
                 key={link.href}
@@ -155,13 +117,6 @@ export function Navbar({ settings }: NavbarProps) {
             ))}
           </nav>
           <div className="mt-4 flex flex-col gap-2.5 border-t border-hairline pt-4">
-            <a
-              href={phoneHref}
-              className="inline-flex items-center justify-center gap-2 rounded-full border border-hairline bg-ivory px-4 py-2.5 text-sm font-semibold text-espresso"
-            >
-              <Phone className="h-4 w-4 text-brass" />
-              Call {settings.contactPhone}
-            </a>
             <Link
               href={ctaHref}
               onClick={() => setMobileOpen(false)}

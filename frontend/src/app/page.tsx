@@ -1,11 +1,12 @@
 import Link from 'next/link';
-import { ArrowRight, Check, Phone, Mail, ShieldCheck, Clock, MapPin, UserCheck } from 'lucide-react';
+import { ArrowRight, Phone, Mail, ShieldCheck, Clock, MapPin, UserCheck } from 'lucide-react';
 import { fetchServices, fetchSiteSettings } from '@/lib/api';
 import { IMAGES } from '@/lib/defaults';
 import { cleanPhoneHref, formatCadFromCents } from '@/lib/format';
 import { Navbar } from '@/components/Navbar';
 import { Footer } from '@/components/Footer';
 import { CoverageSection } from '@/components/CoverageSection';
+import { ClientReviews } from '@/components/ClientReviews';
 import { FaqAccordion } from '@/components/FaqAccordion';
 
 export default async function HomePage() {
@@ -21,188 +22,47 @@ export default async function HomePage() {
       <main>
         {/* HERO + TWO PROMINENT HIGH-RES SERVICE ENTRY PANELS RIGHT BELOW NAVBAR */}
         <section className="mx-auto max-w-7xl px-4 pb-8 pt-10 sm:px-6 sm:pt-14">
-          {/* Compact Editorial Header */}
-          <div className="mx-auto max-w-4xl text-center">
-            <span className="inline-flex items-center gap-2 rounded-full border border-hairline bg-cream px-4 py-1.5 text-[11px] font-semibold uppercase tracking-[0.18em] text-brass shadow-sm">
-              <span className="h-1.5 w-1.5 rounded-full bg-gold" />
-              Edmonton • Alberta • Mobile &amp; By Arrangement
-            </span>
-
-            <h1 className="mt-5 font-serif text-4xl font-bold leading-[1.06] tracking-tight text-espresso sm:text-6xl">
-              “Your documents.{' '}
-              <span className="font-normal italic text-brass">Your workplace.”</span>
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-[0.16em] text-brass">Greater Edmonton, Alberta</p>
+            <h1 className="mt-3 font-serif text-[clamp(2.25rem,5vw,4.25rem)] font-bold leading-[1.1] tracking-tight text-espresso">
+              <span className="inline-block">Your documents.</span>{' '}
+              <span className="block font-normal italic text-brass sm:inline-block">Your workplace.</span>
             </h1>
-
-            <p className="mx-auto mt-4 max-w-2xl text-base leading-relaxed text-taupe sm:text-lg">
-              Two dedicated practices under one Greater Edmonton roof —{' '}
-              <strong className="font-semibold text-espresso">
-                Alberta Oath Commissioning &amp; Printing
-              </strong>{' '}
-              for individuals and families, and{' '}
-              <strong className="font-semibold text-espresso">Workplace HSE Consulting</strong> for
-              employers. Choose your service below.
+            <p className="mt-4 max-w-2xl text-base leading-relaxed text-taupe sm:text-lg">
+              Mobile oath commissioning and printing for individuals and families. Workplace health and safety consulting for Alberta employers.
             </p>
+            <div className="mt-4 flex flex-wrap gap-x-5 gap-y-2 text-sm font-semibold text-bark sm:hidden">
+              <Link href="/document-services" className="inline-flex min-h-11 items-center gap-1">Document services <ArrowRight size={15} /></Link>
+              <Link href="/hse-consulting" className="inline-flex min-h-11 items-center gap-1">HSE consulting <ArrowRight size={15} /></Link>
+            </div>
           </div>
-
-          {/* TWO LARGE, HIGH-QUALITY CLICKABLE SERVICE PANELS */}
-          <div className="mt-10 grid gap-7 lg:grid-cols-2">
-            {/* PANEL 01: DOCUMENT SERVICES */}
-            <Link
-              href="/document-services"
-              className="group relative flex flex-col overflow-hidden rounded-[2rem] border border-hairline bg-cream shadow-editorial transition duration-300 hover:-translate-y-1 hover:border-gold/70 hover:shadow-elevated"
-            >
-              <div className="relative aspect-[16/10] w-full overflow-hidden bg-espresso">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src={IMAGES.documentHero}
-                  alt="Commissioner for Oaths reviewing and signing formal legal affidavits at a desk in Edmonton"
-                  className="h-full w-full object-cover transition duration-700 group-hover:scale-105"
-                />
-                <div className="absolute inset-0 bg-gradient-to-t from-espresso/85 via-espresso/30 to-transparent" />
-
-                {/* Top tags */}
-                <div className="absolute left-5 right-5 top-5 flex items-center justify-between gap-2">
-                  <span className="rounded-full bg-cream/95 px-3.5 py-1 text-[11px] font-bold uppercase tracking-[0.15em] text-espresso shadow-sm">
-                    Discipline 01
-                  </span>
-                  {oathStartingPrice && (
-                    <span className="rounded-full bg-espresso/90 px-3.5 py-1 text-xs font-semibold text-ivory backdrop-blur-sm">
-                      From {oathStartingPrice}
-                    </span>
-                  )}
+          <div className="mt-5 grid gap-5 sm:mt-8 md:grid-cols-2">
+            {[
+              { href: '/document-services', title: 'Oath & document services', audience: 'Individuals & families',
+                image: IMAGES.documentHero, price: oathStartingPrice ? 'From ' + oathStartingPrice : 'By arrangement',
+                detail: 'Get affidavits, statutory declarations and travel consent letters commissioned. Arrange printing and a mobile visit at a time that suits you.',
+                action: 'Explore document services' },
+              { href: '/hse-consulting', title: 'Workplace HSE consulting', audience: 'Employers & contractors',
+                image: IMAGES.hseHero, price: 'Quoted on enquiry',
+                detail: 'Build a safety program, prepare for COR or SECOR certification, and get hands-on support with inspections, WCB claims and return-to-work planning.',
+                action: 'Explore HSE consulting' },
+            ].map((practice) => (
+              <Link key={practice.href} href={practice.href} className="group flex min-w-0 flex-col overflow-hidden rounded-3xl border border-hairline bg-cream shadow-editorial transition hover:border-gold focus-visible:outline-2 focus-visible:outline-brass">
+                <div className="relative aspect-[2/1] overflow-hidden bg-espresso">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={practice.image} alt="" className="h-full w-full object-cover transition-transform duration-500 motion-safe:group-hover:scale-[1.03]" />
+                  <span className="absolute bottom-4 left-4 rounded-full bg-cream px-3 py-1 text-xs font-semibold text-bark">{practice.price}</span>
                 </div>
-
-                {/* Image bottom overlay title */}
-                <div className="absolute bottom-5 left-6 right-6">
-                  <p className="font-serif text-2xl font-bold italic text-ivory sm:text-3xl">
-                    “Your documents.”
-                  </p>
-                  <p className="mt-1 text-xs font-medium uppercase tracking-[0.14em] text-gold">
-                    Oath Commissioning • Affidavits • Document Printing
-                  </p>
-                </div>
-              </div>
-
-              <div className="flex flex-1 flex-col justify-between p-6 sm:p-8">
-                <div>
-                  <h2 className="font-serif text-2xl font-bold text-espresso sm:text-3xl">
-                    Oath &amp; Document Services
-                  </h2>
-                  <p className="mt-2.5 text-sm leading-relaxed text-taupe">
-                    Formal commissioning for affidavits, statutory declarations, travel consent
-                    letters, legal name changes, insurance forms, and clean document printing—with
-                    direct mobile visits across Greater Edmonton.
-                  </p>
-
-                  <ul className="mt-5 grid grid-cols-1 gap-2 text-xs font-medium text-bark sm:grid-cols-2">
-                    <li className="flex items-center gap-2">
-                      <Check className="h-3.5 w-3.5 shrink-0 text-brass" />
-                      Affidavits &amp; Statutory Declarations
-                    </li>
-                    <li className="flex items-center gap-2">
-                      <Check className="h-3.5 w-3.5 shrink-0 text-brass" />
-                      Travel Consent &amp; Name Change
-                    </li>
-                    <li className="flex items-center gap-2">
-                      <Check className="h-3.5 w-3.5 shrink-0 text-brass" />
-                      Printing + Commissioning Option
-                    </li>
-                    <li className="flex items-center gap-2">
-                      <Check className="h-3.5 w-3.5 shrink-0 text-brass" />
-                      Mobile Evening &amp; Weekend Visits
-                    </li>
-                  </ul>
-                </div>
-
-                <div className="mt-7 flex items-center justify-between border-t border-hairline pt-5">
-                  <span className="text-xs font-semibold uppercase tracking-[0.14em] text-stone">
-                    Individuals &amp; Families
-                  </span>
-                  <span className="inline-flex items-center gap-2 rounded-full bg-espresso px-5 py-2.5 text-sm font-semibold text-ivory transition group-hover:bg-brass">
-                    Explore Document Services
-                    <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
+                <div className="flex flex-1 flex-col items-start p-5 sm:p-7">
+                  <p className="text-xs font-semibold uppercase tracking-wider text-brass">{practice.audience}</p>
+                  <h2 className="mt-2 font-serif text-2xl font-bold leading-tight sm:text-3xl">{practice.title}</h2>
+                  <p className="mb-5 mt-3 text-sm leading-relaxed text-taupe">{practice.detail}</p>
+                  <span className="mt-auto inline-flex items-center gap-2 border-t border-hairline pt-4 text-sm font-semibold text-bark">
+                    {practice.action}<ArrowRight className="h-4 w-4 text-brass" />
                   </span>
                 </div>
-              </div>
-            </Link>
-
-            {/* PANEL 02: HSE CONSULTING */}
-            <Link
-              href="/hse-consulting"
-              className="group relative flex flex-col overflow-hidden rounded-[2rem] border border-hairline bg-cream shadow-editorial transition duration-300 hover:-translate-y-1 hover:border-gold/70 hover:shadow-elevated"
-            >
-              <div className="relative aspect-[16/10] w-full overflow-hidden bg-espresso">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src={IMAGES.hseHero}
-                  alt="Workplace Health, Safety and Environment consultant conducting an Alberta jobsite safety walkthrough"
-                  className="h-full w-full object-cover transition duration-700 group-hover:scale-105"
-                />
-                <div className="absolute inset-0 bg-gradient-to-t from-espresso/85 via-espresso/30 to-transparent" />
-
-                {/* Top tags */}
-                <div className="absolute left-5 right-5 top-5 flex items-center justify-between gap-2">
-                  <span className="rounded-full bg-cream/95 px-3.5 py-1 text-[11px] font-bold uppercase tracking-[0.15em] text-espresso shadow-sm">
-                    Discipline 02
-                  </span>
-                  <span className="rounded-full bg-brass/95 px-3.5 py-1 text-xs font-semibold text-ivory shadow-sm">
-                    Quoted on Enquiry
-                  </span>
-                </div>
-
-                {/* Image bottom overlay title */}
-                <div className="absolute bottom-5 left-6 right-6">
-                  <p className="font-serif text-2xl font-bold italic text-ivory sm:text-3xl">
-                    “Your workplace.”
-                  </p>
-                  <p className="mt-1 text-xs font-medium uppercase tracking-[0.14em] text-gold">
-                    HSE Consulting • Safety Programs • COR / SECOR Readiness
-                  </p>
-                </div>
-              </div>
-
-              <div className="flex flex-1 flex-col justify-between p-6 sm:p-8">
-                <div>
-                  <h2 className="font-serif text-2xl font-bold text-espresso sm:text-3xl">
-                    Workplace HSE Consulting
-                  </h2>
-                  <p className="mt-2.5 text-sm leading-relaxed text-taupe">
-                    Hands-on Alberta OHS guidance for employers, contractors, and site leaders—from
-                    building your Safety Management System from scratch to preparing for COR or
-                    SECOR certification.
-                  </p>
-
-                  <ul className="mt-5 grid grid-cols-1 gap-2 text-xs font-medium text-bark sm:grid-cols-2">
-                    <li className="flex items-center gap-2">
-                      <Check className="h-3.5 w-3.5 shrink-0 text-brass" />
-                      Safety Program Setup from Scratch
-                    </li>
-                    <li className="flex items-center gap-2">
-                      <Check className="h-3.5 w-3.5 shrink-0 text-brass" />
-                      COR &amp; SECOR Preparation
-                    </li>
-                    <li className="flex items-center gap-2">
-                      <Check className="h-3.5 w-3.5 shrink-0 text-brass" />
-                      Alberta OHS Audits &amp; Inspections
-                    </li>
-                    <li className="flex items-center gap-2">
-                      <Check className="h-3.5 w-3.5 shrink-0 text-brass" />
-                      WCB Claims &amp; Return-to-Work
-                    </li>
-                  </ul>
-                </div>
-
-                <div className="mt-7 flex items-center justify-between border-t border-hairline pt-5">
-                  <span className="text-xs font-semibold uppercase tracking-[0.14em] text-stone">
-                    Employers &amp; Site Leaders
-                  </span>
-                  <span className="inline-flex items-center gap-2 rounded-full bg-espresso px-5 py-2.5 text-sm font-semibold text-ivory transition group-hover:bg-brass">
-                    Explore HSE Consulting
-                    <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
-                  </span>
-                </div>
-              </div>
-            </Link>
+              </Link>
+            ))}
           </div>
 
           {/* 4-COLUMN EDITORIAL TRUST BAR (Matches reference image 1) */}
@@ -277,6 +137,7 @@ export default async function HomePage() {
 
         {/* GREATER EDMONTON DARK ESPRESSO COVERAGE SECTION */}
         <CoverageSection oathStartingPriceCents={oathService?.startingPriceCadCents ?? 2500} />
+        <ClientReviews />
 
         {/* GUIDANCE & BOUNDARIES FAQ ACCORDION */}
         <FaqAccordion settings={settings} />

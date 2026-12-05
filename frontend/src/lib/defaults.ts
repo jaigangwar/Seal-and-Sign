@@ -328,7 +328,7 @@ export const HOME_FAQS = [
 // Curated high-resolution editorial imagery (warm lighting matching parchment & espresso palette)
 export const IMAGES = {
   documentHero:
-    'https://images.unsplash.com/photo-1450101499163-c8848c66ca85?auto=format&fit=crop&w=1400&q=85',
+    '/document-services.jpg',
   hseHero:
-    'https://images.unsplash.com/photo-1504307651254-35680f356dfd?auto=format&fit=crop&w=1400&q=85',
+    '/workplace-safety.jpg',
 };

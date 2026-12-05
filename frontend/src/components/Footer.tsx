@@ -71,6 +71,9 @@ export function Footer({ settings }: FooterProps) {
                 </Link>
               </li>
               <li>
+                <Link href="/about" className="transition hover:text-gold">About Us</Link>
+              </li>
+              <li>
                 <Link href="/privacy" className="transition hover:text-gold">
                   Privacy Policy (Alberta PIPA)
                 </Link>

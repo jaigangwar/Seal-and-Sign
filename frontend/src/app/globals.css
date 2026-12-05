@@ -9,6 +9,12 @@
     color: #1C1510;
   }
 
+  @media (max-width: 767px) {
+    input:not([type="checkbox"]):not([type="radio"]), textarea, select {
+      font-size: max(16px, 1rem) !important;
+    }
+  }
+
   body {
     background-color: #FAF6EF;
     background-image:

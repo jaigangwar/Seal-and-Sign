@@ -26,9 +26,10 @@ declare global {
     turnstile?: {
       render: (
         el: HTMLElement,
-        opts: { sitekey: string; callback: (token: string) => void; 'expired-callback'?: () => void }
+        opts: { sitekey: string; size: 'compact' | 'flexible'; callback: (token: string) => void; 'expired-callback'?: () => void }
       ) => string;
       reset: (widgetId?: string) => void;
+      remove: (widgetId: string) => void;
     };
   }
 }
@@ -99,34 +100,39 @@ export function StickyEnquiryForm({ mode, settings }: StickyEnquiryFormProps) {
   const siteKey = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY?.trim();
 
   useEffect(() => {
-    if (!siteKey || !turnstileRef.current) return;
+    if (receipt || !siteKey || !turnstileRef.current) return;
 
     const mountWidget = () => {
       if (window.turnstile && turnstileRef.current && !widgetIdRef.current) {
         widgetIdRef.current = window.turnstile.render(turnstileRef.current, {
           sitekey: siteKey,
+          size: turnstileRef.current.clientWidth < 300 ? 'compact' : 'flexible',
           callback: (token: string) => setTurnstileToken(token),
           'expired-callback': () => setTurnstileToken(''),
         });
       }
     };
 
+    const scriptId = 'cf-turnstile-script';
+    let script = document.getElementById(scriptId) as HTMLScriptElement | null;
     if (window.turnstile) {
       mountWidget();
-      return;
+    } else {
+      if (!script) {
+        script = document.createElement('script');
+        script.id = scriptId;
+        script.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
+        script.async = true;
+        document.head.appendChild(script);
+      }
+      script.addEventListener('load', mountWidget);
     }
-
-    const scriptId = 'cf-turnstile-script';
-    if (!document.getElementById(scriptId)) {
-      const s = document.createElement('script');
-      s.id = scriptId;
-      s.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
-      s.async = true;
-      s.defer = true;
-      s.onload = mountWidget;
-      document.head.appendChild(s);
-    }
-  }, [siteKey]);
+    return () => {
+      script?.removeEventListener('load', mountWidget);
+      if (widgetIdRef.current) window.turnstile?.remove(widgetIdRef.current);
+      widgetIdRef.current = null;
+    };
+  }, [siteKey, receipt]);
 
   const markEdited = () => {
     idempotencyKeyRef.current = generateUuid();
@@ -204,6 +210,10 @@ export function StickyEnquiryForm({ mode, settings }: StickyEnquiryFormProps) {
       }
 
       if (res.status === 422 && data.fields) {
+        if (data.fields.turnstileToken && widgetIdRef.current) {
+          window.turnstile?.reset(widgetIdRef.current);
+          setTurnstileToken('');
+        }
         setFieldErrors(data.fields);
         setBannerError('Please review the highlighted fields below.');
         return;
@@ -242,10 +252,7 @@ export function StickyEnquiryForm({ mode, settings }: StickyEnquiryFormProps) {
     setFieldErrors({});
     setBannerError(null);
     idempotencyKeyRef.current = generateUuid();
-    if (window.turnstile && widgetIdRef.current) {
-      window.turnstile.reset(widgetIdRef.current);
-      setTurnstileToken('');
-    }
+    setTurnstileToken('');
   }
 
   const phoneDigits = cleanPhoneHref(settings.contactPhone);

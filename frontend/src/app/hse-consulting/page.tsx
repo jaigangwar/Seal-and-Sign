@@ -72,7 +72,7 @@ export default async function HseConsultingPage() {
         {/* 2-COLUMN SPLIT LAYOUT: SCROLLABLE LEFT CONTENT + STICKY/STATIC RIGHT ENQUIRY FORM */}
         <div className="mt-6 grid items-start gap-10 lg:grid-cols-[minmax(0,1fr)_430px] xl:grid-cols-[minmax(0,1fr)_460px]">
           {/* LEFT SCROLLABLE COLUMN */}
-          <div className="space-y-10">
+          <div className="min-w-0 space-y-10">
             {/* Editorial Hero Card */}
             <section className="overflow-hidden rounded-[2rem] border border-hairline bg-cream shadow-editorial">
               <div className="relative h-64 w-full sm:h-72">
@@ -166,7 +166,7 @@ export default async function HseConsultingPage() {
               </p>
 
               <div className="mt-5 overflow-x-auto rounded-2xl border border-ivory/15">
-                <table className="w-full min-w-[460px] text-left text-xs">
+                <table className="w-full text-left text-xs max-sm:[&_td]:px-2 max-sm:[&_th]:px-2">
                   <thead className="bg-ivory/10 text-[11px] uppercase tracking-wider text-gold">
                     <tr>
                       <th className="px-4 py-3 font-semibold">Criteria</th>
@@ -221,11 +221,10 @@ export default async function HseConsultingPage() {
                 id="profile-heading"
                 className="mt-2 font-serif text-2xl font-bold text-espresso sm:text-3xl"
               >
-                Verified credentials &amp; community leadership.
+                Consultant credentials &amp; community leadership.
               </h2>
               <p className="mt-2 text-sm leading-relaxed text-taupe">
-                Review our consultant&apos;s education, certifications, hands-on safety projects,
-                and NAIT mentorship before sending an enquiry.
+                <Link href="/about" className="font-semibold text-bark underline underline-offset-4">Meet Prashant Sharma</Link> and explore his safety training, project experience and mentorship.
               </p>
 
               <div className="mt-6 space-y-6">
@@ -275,7 +274,7 @@ export default async function HseConsultingPage() {
           </div>
 
           {/* RIGHT STICKY / STATIC ENQUIRY FORM COLUMN */}
-          <div className="lg:sticky lg:top-28">
+          <div className="min-w-0 lg:sticky lg:top-28">
             <StickyEnquiryForm mode="hse" settings={settings} />
           </div>
         </div>
