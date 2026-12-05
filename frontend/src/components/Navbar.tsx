@@ -20,7 +20,6 @@ export function Navbar({ settings }: NavbarProps) {
 
   const navLinks = [
     { href: '/', label: 'Home' },
-    { href: '/about', label: 'About Us' },
     { href: '/document-services', label: 'Document Services' },
     { href: '/hse-consulting', label: 'HSE Consulting' },
     { href: '/#coverage', label: 'Edmonton Coverage' },

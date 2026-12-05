@@ -70,9 +70,9 @@ export default async function HseConsultingPage() {
         </div>
 
         {/* 2-COLUMN SPLIT LAYOUT: SCROLLABLE LEFT CONTENT + STICKY/STATIC RIGHT ENQUIRY FORM */}
-        <div className="mt-6 grid min-w-0 grid-cols-1 items-start gap-10 lg:grid-cols-[minmax(0,1fr)_430px] xl:grid-cols-[minmax(0,1fr)_460px]">
+        <div className="mt-6 grid items-start gap-10 lg:grid-cols-[minmax(0,1fr)_430px] xl:grid-cols-[minmax(0,1fr)_460px]">
           {/* LEFT SCROLLABLE COLUMN */}
-          <div className="min-w-0 space-y-10">
+          <div className="space-y-10">
             {/* Editorial Hero Card */}
             <section className="overflow-hidden rounded-[2rem] border border-hairline bg-cream shadow-editorial">
               <div className="relative h-64 w-full sm:h-72">
@@ -275,7 +275,7 @@ export default async function HseConsultingPage() {
           </div>
 
           {/* RIGHT STICKY / STATIC ENQUIRY FORM COLUMN */}
-          <div className="min-w-0 lg:sticky lg:top-28">
+          <div className="lg:sticky lg:top-28">
             <StickyEnquiryForm mode="hse" settings={settings} />
           </div>
         </div>
