@@ -114,6 +114,11 @@ export function Footer({ settings }: FooterProps) {
               </a>
             </div>
 
+            {settings.businessHours && Object.values(settings.businessHours).some(Boolean) && <details className="mt-5 text-sm">
+              <summary className="cursor-pointer">Business hours</summary>
+              <dl className="mt-2 space-y-1">{Object.entries(settings.businessHours).filter(([, hours]) => hours).map(([day, hours]) =>
+                <div key={day}><dt className="inline font-semibold capitalize">{day} </dt><dd className="inline">{hours}</dd></div>)}</dl>
+            </details>}
             {(settings.socialLinks.facebook ||
               settings.socialLinks.google ||
               settings.socialLinks.linkedin) && (

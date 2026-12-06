@@ -9,13 +9,18 @@ export function hashPassword(password: string): string {
   return `scrypt:${SCRYPT_COST}:${salt}:${derived}`;
 }
 
-export function verifyPassword(password: string, storedHash: string): boolean {
+export function sessionDigest(token: string) {
+  return crypto.createHash('sha256').update(token).digest('hex');
+}
+
+export async function verifyPassword(password: string, storedHash: string): Promise<boolean> {
   const parts = storedHash.split(':');
   if (parts.length !== 4 || parts[0] !== 'scrypt') return false;
   const cost = Number(parts[1]);
   const salt = parts[2];
   const expected = Buffer.from(parts[3], 'hex');
-  const actual = crypto.scryptSync(password, salt, expected.length, { N: cost });
+  if (cost !== SCRYPT_COST || expected.length !== SCRYPT_KEYLEN) return false;
+  const actual = await new Promise<Buffer>((resolve, reject) => crypto.scrypt(password, salt, expected.length, { N: cost }, (err, key) => err ? reject(err) : resolve(key)));
   if (actual.length !== expected.length) return false;
   return crypto.timingSafeEqual(actual, expected);
 }

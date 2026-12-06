@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { pool } from '../db/pool.js';
 import { requireStaff, SESSION_COOKIE_NAME } from '../middleware/auth.js';
-import { generateSessionToken, verifyPassword } from '../utils/crypto.js';
+import { generateSessionToken, sessionDigest, verifyPassword } from '../utils/crypto.js';
 import { sendError, zodToFieldErrors } from '../utils/errors.js';
 import { createRateLimiter } from '../utils/rateLimit.js';
 import { loginSchema } from '../validation/schemas.js';
@@ -13,6 +13,7 @@ const loginRateLimit = createRateLimiter({
   maxRequests: 10,
 });
 
+let pendingLogins = 0;
 const SESSION_TTL_HOURS = Number(process.env.SESSION_TTL_HOURS || 24);
 
 // POST /api/v1/auth/login
@@ -38,7 +39,15 @@ authRouter.post('/login', loginRateLimit, async (req, res) => {
     }
 
     const user = userRes.rows[0];
-    if (!user.is_active || !verifyPassword(password, user.password_hash)) {
+    if (pendingLogins >= 4) {
+      res.setHeader('Retry-After', '2');
+      return sendError(res, 429, 'rate_limited');
+    }
+    pendingLogins++;
+    let matches;
+    try { matches = user.is_active && await verifyPassword(password, user.password_hash); }
+    finally { pendingLogins--; }
+    if (!matches || (process.env.NODE_ENV === 'production' && password === 'ChangeMeNow!2026')) {
       return sendError(res, 401, 'unauthenticated', { message: 'Invalid email or password.' });
     }
 
@@ -47,7 +56,7 @@ authRouter.post('/login', loginRateLimit, async (req, res) => {
 
     await pool.query(
       'INSERT INTO staff_sessions (id, staff_id, expires_at) VALUES ($1, $2, $3)',
-      [sessionId, user.id, expiresAt.toISOString()]
+      [sessionDigest(sessionId), user.id, expiresAt.toISOString()]
     );
 
     // Opportunistic cleanup of expired sessions
@@ -57,7 +66,7 @@ authRouter.post('/login', loginRateLimit, async (req, res) => {
     res.cookie(SESSION_COOKIE_NAME, sessionId, {
       httpOnly: true,
       secure: isProd,
-      sameSite: isProd ? 'none' : 'lax',
+      sameSite: 'lax',
       expires: expiresAt,
       path: '/',
     });
@@ -84,7 +93,7 @@ authRouter.post('/logout', requireStaff, async (req, res) => {
     res.clearCookie(SESSION_COOKIE_NAME, {
       httpOnly: true,
       secure: isProd,
-      sameSite: isProd ? 'none' : 'lax',
+      sameSite: 'lax',
       path: '/',
     });
     return res.status(204).send();

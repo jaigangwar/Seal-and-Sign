@@ -301,7 +301,7 @@ export const HSE_DISCIPLINES = [
 export const HOME_FAQS = [
   {
     q: 'How do I arrange an appointment?',
-    a: 'Send a short enquiry through either the Document Services or HSE Consulting page, or call, text (780-918-8863), or email (best.consulting@outlook.com) with your service need, location in Greater Edmonton, and preferred timeframe. Sending an enquiry registers your request with a reference number; appointments are confirmed once timing, meeting location, and total fees are mutually agreed.',
+    a: 'Send a short enquiry through either the Document Services or HSE Consulting page, or call, text ({phone}), or email ({email}) with your service need, location in Greater Edmonton, and preferred timeframe. Sending an enquiry registers your request with a reference number; appointments are confirmed once timing, meeting location, and total fees are mutually agreed.',
   },
   {
     q: 'Can you commission documents and notarize copies?',

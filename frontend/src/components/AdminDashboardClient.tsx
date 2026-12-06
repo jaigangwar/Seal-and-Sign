@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import {
@@ -26,6 +26,7 @@ import type {
 } from '@/lib/defaults';
 import {
   cleanPhoneHref,
+  edmontonAppointmentInstant,
   formatCadFromCents,
   formatEdmontonDateTime,
   SERVICE_TYPE_LABELS,
@@ -67,35 +68,30 @@ const STATUS_BADGE: Record<EnquiryStatus, string> = {
   closed: 'bg-stone-200 text-stone-700 border-stone-300',
 };
 
-function edmontonLocalInputToIsoOffset(localDateTime: string): string {
-  // Converts YYYY-MM-DDTHH:mm entered for America/Edmonton into an explicit ISO 8601 offset string
-  const [datePart, timePart] = localDateTime.split('T');
-  if (!datePart || !timePart) return localDateTime;
-  const approxUtc = new Date(`${datePart}T${timePart}:00Z`);
-  // Determine Edmonton offset (MDT -06:00 or MST -07:00) on that date
-  const tzName = new Intl.DateTimeFormat('en-CA', {
-    timeZone: 'America/Edmonton',
-    timeZoneName: 'shortOffset',
-  })
-    .formatToParts(approxUtc)
-    .find((p) => p.type === 'timeZoneName')?.value;
-  // tzName is e.g. "GMT-7" or "GMT-6"
-  const match = tzName?.match(/GMT([+-])(\d{1,2})(?::(\d{2}))?/);
-  if (match) {
-    const sign = match[1];
-    const hh = match[2].padStart(2, '0');
-    const mm = (match[3] || '00').padStart(2, '0');
-    return `${datePart}T${timePart}:00${sign}${hh}:${mm}`;
-  }
-  return `${datePart}T${timePart}:00-07:00`;
-}
-
 export function AdminDashboardClient() {
   const router = useRouter();
   const [staff, setStaff] = useState<StaffMe | null>(null);
   const [loadingAuth, setLoadingAuth] = useState(true);
   const [activeTab, setActiveTab] = useState<'enquiries' | 'content' | 'services'>('enquiries');
 
+  useEffect(() => {
+    function syncTab() {
+      const tab = location.hash.slice(1);
+      setActiveTab(tab === 'content' || tab === 'services' ? tab : 'enquiries');
+    }
+    syncTab();
+    window.addEventListener('hashchange', syncTab);
+    return () => window.removeEventListener('hashchange', syncTab);
+  }, []);
+  const listRequest = useRef<AbortController | null>(null);
+  const detailRequest = useRef<AbortController | null>(null);
+  const currentId = useRef('');
+  const [listError, setListError] = useState('');
+  const [authError, setAuthError] = useState('');
+  const [editingEntry, setEditingEntry] = useState<ProfileEntry | null>(null);
+  const [sortOrder, setSortOrder] = useState('0');
+  const [profileErrors, setProfileErrors] = useState<Record<string,string>>({});
+  const [priceDraft, setPriceDraft] = useState<Record<string,string>>({});
   // Enquiries state
   const [statusFilter, setStatusFilter] = useState<string>('');
   const [enquiries, setEnquiries] = useState<EnquiryListItem[]>([]);
@@ -124,22 +120,36 @@ export function AdminDashboardClient() {
 
   const loadEnquiries = useCallback(
     async (cursor?: string | null, append = false) => {
+      listRequest.current?.abort();
+      const controller = new AbortController();
+      listRequest.current = controller;
       setLoadingList(true);
+      setListError('');
       try {
         const params = new URLSearchParams();
         if (statusFilter) params.set('status', statusFilter);
         if (cursor) params.set('cursor', cursor);
         const qs = params.toString() ? `?${params.toString()}` : '';
-        const res = await fetch(`${API_BASE}/api/v1/enquiries${qs}`, { credentials: 'include' });
+        const res = await fetch(`${API_BASE}/api/v1/enquiries${qs}`, { credentials: 'include', signal: controller.signal });
         if (res.status === 401) {
           router.replace('/admin/login');
           return;
         }
         const data = await res.json();
+        if (controller.signal.aborted) return;
+        if (!res.ok || !Array.isArray(data.items)) throw new Error();
+        if (!append && currentId.current && !data.items.some((item: EnquiryListItem) => item.enquiryId === currentId.current)) {
+          detailRequest.current?.abort();
+          currentId.current = '';
+          setSelectedDetail(null);
+          setDetailError(null);
+        }
         setEnquiries((prev) => (append ? [...prev, ...(data.items || [])] : data.items || []));
         setNextCursor(data.nextCursor ?? null);
+      } catch {
+        if (!controller.signal.aborted) setListError('Could not load enquiries. Use Refresh to retry.');
       } finally {
-        setLoadingList(false);
+        if (!controller.signal.aborted) setLoadingList(false);
       }
     },
     [statusFilter, router]
@@ -151,26 +161,26 @@ export function AdminDashboardClient() {
       fetch(`${API_BASE}/api/v1/profile`, { credentials: 'include' }),
       fetch(`${API_BASE}/api/v1/services?includeHidden=true`, { credentials: 'include' }),
     ]);
-    if (sRes.ok) setSettings(await sRes.json());
-    if (pRes.ok) setProfile(await pRes.json());
-    if (srvRes.ok) {
-      const d = await srvRes.json();
-      setServices(d.items || []);
-    }
-  }, []);
+    if (srvRes.status === 401) { router.replace('/admin/login'); return; }
+    if (!sRes.ok || !pRes.ok || !srvRes.ok) throw new Error('Unable to load the editor.');
+    setSettings(await sRes.json());
+    setProfile(await pRes.json());
+    setServices((await srvRes.json()).items);
+  }, [router]);
 
   useEffect(() => {
     (async () => {
       try {
         const res = await fetch(`${API_BASE}/api/v1/auth/me`, { credentials: 'include' });
-        if (!res.ok) {
+        if (res.status === 401) {
           router.replace('/admin/login');
           return;
         }
+        if (!res.ok) throw new Error();
         const me = (await res.json()) as StaffMe;
         setStaff(me);
       } catch {
-        router.replace('/admin/login');
+        setAuthError('Unable to check your session.');
       } finally {
         setLoadingAuth(false);
       }
@@ -180,16 +190,23 @@ export function AdminDashboardClient() {
   useEffect(() => {
     if (!staff) return;
     loadEnquiries();
-    if (staff.role === 'owner') {
-      loadOwnerResources();
-    }
-  }, [staff, loadEnquiries, loadOwnerResources]);
+    return () => { listRequest.current?.abort(); detailRequest.current?.abort(); };
+  }, [staff, loadEnquiries]);
+  useEffect(() => {
+    if (staff?.role === 'owner') loadOwnerResources().catch(() => setContentMsg('Unable to load the content editor. Reload to retry.'));
+  }, [staff, loadOwnerResources]);
 
   async function openEnquiry(enquiryId: string) {
     setDetailError(null);
     setDetailMessage(null);
+    detailRequest.current?.abort();
+    const controller = new AbortController();
+    detailRequest.current = controller;
+    currentId.current = enquiryId;
+    setSelectedDetail(null);
+    try {
     const res = await fetch(`${API_BASE}/api/v1/enquiries/${enquiryId}`, {
-      credentials: 'include',
+      credentials: 'include', signal: controller.signal,
     });
     if (res.status === 401) {
       router.replace('/admin/login');
@@ -200,16 +217,19 @@ export function AdminDashboardClient() {
       return;
     }
     const detail = (await res.json()) as EnquiryDetail;
+    if (controller.signal.aborted) return;
     setSelectedDetail(detail);
-    setConfirmLocation(detail.meetingLocation || detail.serviceArea || '');
+    setConfirmLocation(detail.meetingLocation || '');
     setConfirmFeeDollars(
       detail.agreedFeeCadCents !== undefined ? String(detail.agreedFeeCadCents / 100) : ''
     );
     setConfirmDateTime('');
+    } catch { if (!controller.signal.aborted) setDetailError('Unable to load enquiry details. Select the enquiry again to retry.'); }
   }
 
   async function transitionEnquiry(nextStatus: EnquiryStatus) {
     if (!selectedDetail) return;
+    if (nextStatus === 'closed' && !window.confirm(`Permanently close enquiry ${selectedDetail.enquiryId} for ${selectedDetail.contactName}? It cannot be reopened.`)) return;
     setUpdatingStatus(true);
     setDetailError(null);
     setDetailMessage(null);
@@ -221,14 +241,20 @@ export function AdminDashboardClient() {
 
     if (nextStatus === 'confirmed') {
       const feeNum = Number(confirmFeeDollars);
-      if (!confirmDateTime || !confirmLocation.trim() || Number.isNaN(feeNum) || feeNum < 0) {
+      const instant = edmontonAppointmentInstant(confirmDateTime);
+      if (!confirmFeeDollars.trim() || !confirmDateTime || !confirmLocation.trim() || !Number.isFinite(feeNum) || feeNum < 0 || !/^\d+(\.\d{1,2})?$/.test(confirmFeeDollars)) {
         setDetailError(
           'To confirm, provide an Edmonton date/time, agreed meeting location, and agreed fee in CAD.'
         );
         setUpdatingStatus(false);
         return;
       }
-      body.scheduledAt = edmontonLocalInputToIsoOffset(confirmDateTime);
+      if (!instant) {
+        setDetailError('Choose an unambiguous Edmonton time outside the daylight-saving clock change.');
+        setUpdatingStatus(false);
+        return;
+      }
+      body.scheduledAt = instant;
       body.meetingLocation = confirmLocation.trim();
       body.agreedFeeCadCents = Math.round(feeNum * 100);
     }
@@ -242,6 +268,8 @@ export function AdminDashboardClient() {
       });
       const data = await res.json().catch(() => ({}));
 
+      if (res.status === 401) { router.replace('/admin/login'); return; }
+      if (currentId.current !== selectedDetail.enquiryId) return;
       if (res.status === 409) {
         setDetailError(
           data.message || 'This enquiry changed. Reload to see the latest.'
@@ -252,19 +280,31 @@ export function AdminDashboardClient() {
         setDetailError(data.message || 'Update failed. Check your inputs and try again.');
         return;
       }
-      setSelectedDetail(data as EnquiryDetail);
+      setSelectedDetail(statusFilter && statusFilter !== data.status ? null : data as EnquiryDetail);
       setDetailMessage(`Status updated to ${data.status}.`);
       loadEnquiries();
-    } finally {
+    } catch { setDetailError('Unable to update this enquiry. Reload its details before retrying.'); }
+    finally {
       setUpdatingStatus(false);
     }
+  }
+
+  async function ownerRequest(url: string, options: RequestInit) {
+    try {
+      const res = await fetch(url, { ...options, credentials: 'include' });
+      if (res.ok) return res;
+      if (res.status === 401) { router.replace('/admin/login'); return; }
+      const data = await res.json().catch(() => ({}));
+      if (data.fields && url.includes('/profile/')) setProfileErrors(data.fields);
+      setContentMsg(Object.values(data.fields || {}).join(' ') || data.message || 'Save failed. Reload the latest version and retry.');
+    } catch { setContentMsg('Connection failed. Your draft is still on this page.'); }
   }
 
   async function saveSiteSettings(e: React.FormEvent) {
     e.preventDefault();
     if (!settings) return;
     setContentMsg(null);
-    const res = await fetch(`${API_BASE}/api/v1/site-settings`, {
+    const res = await ownerRequest(`${API_BASE}/api/v1/site-settings`, {
       method: 'PATCH',
       credentials: 'include',
       headers: { 'Content-Type': 'application/json' },
@@ -275,57 +315,65 @@ export function AdminDashboardClient() {
         contactPhone: settings.contactPhone,
         contactEmail: settings.contactEmail,
         serviceAreaText: settings.serviceAreaText,
+        businessHours: settings.businessHours,
         socialLinks: settings.socialLinks,
         seo: settings.seo,
       }),
     });
-    const data = await res.json().catch(() => ({}));
-    if (res.ok) {
+    if (res) {
+      const data = await res.json();
       setSettings(data as SiteSettings);
       setContentMsg('Website settings saved successfully.');
-    } else {
-      setContentMsg(data.message || 'Could not save settings. Reload and retry.');
     }
   }
 
   async function addProfileEntry(e: React.FormEvent) {
     e.preventDefault();
-    if (!newEntryTitle.trim()) return;
+    setProfileErrors({});
     setContentMsg(null);
-    const res = await fetch(`${API_BASE}/api/v1/profile/${newEntrySection}`, {
-      method: 'POST',
+    const res = await ownerRequest(`${API_BASE}/api/v1/profile/${newEntrySection}${editingEntry ? '/' + editingEntry.id : ''}`, {
+      method: editingEntry ? 'PATCH' : 'POST',
       credentials: 'include',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
+        version: editingEntry?.version, sortOrder: Number(sortOrder),
         title: newEntryTitle.trim(),
         organisation: newEntryOrg.trim() || null,
         year: newEntryYear ? Number(newEntryYear) : null,
         summary: newEntrySummary.trim() || null,
       }),
     });
-    if (res.ok) {
+    if (res) {
+      const saved: ProfileEntry = await res.json();
+      setProfile(prev => prev && { ...prev, [saved.section]: [...prev[saved.section].filter(e => e.id !== saved.id), saved].sort((a,b) => a.sortOrder - b.sortOrder || (b.year ?? 0) - (a.year ?? 0)) });
+      setEditingEntry(null);
+      setSortOrder('0');
       setNewEntryTitle('');
       setNewEntryOrg('');
       setNewEntryYear('');
       setNewEntrySummary('');
-      setContentMsg('Profile entry added.');
-      loadOwnerResources();
+      setContentMsg('Profile entry saved.');
     }
   }
 
   async function deleteProfileEntry(entry: ProfileEntry) {
-    const res = await fetch(`${API_BASE}/api/v1/profile/${entry.section}/${entry.id}`, {
+    const res = await ownerRequest(`${API_BASE}/api/v1/profile/${entry.section}/${entry.id}`, {
       method: 'DELETE',
       credentials: 'include',
     });
-    if (res.status === 204) {
-      loadOwnerResources();
+    if (res?.status === 204) {
+      setProfile(prev => prev && { ...prev, [entry.section]: prev[entry.section].filter(item => item.id !== entry.id) });
     }
   }
 
   async function saveService(srv: ServiceItem) {
     setContentMsg(null);
-    const res = await fetch(`${API_BASE}/api/v1/services/${srv.serviceType}`, {
+    const price = priceDraft[srv.serviceType];
+    if (price && (!/^\d+(\.\d{1,2})?$/.test(price) || Number(price) > 1000000)) {
+      setContentMsg('Enter a nonnegative CAD price with up to two decimal places, or clear it to quote on enquiry.');
+      return;
+    }
+    const res = await ownerRequest(`${API_BASE}/api/v1/services/${srv.serviceType}`, {
       method: 'PATCH',
       credentials: 'include',
       headers: { 'Content-Type': 'application/json' },
@@ -333,23 +381,25 @@ export function AdminDashboardClient() {
         version: srv.version,
         displayName: srv.displayName,
         description: srv.description,
-        startingPriceCadCents: srv.startingPriceCadCents,
+        startingPriceCadCents: priceDraft[srv.serviceType] === undefined ? srv.startingPriceCadCents : priceDraft[srv.serviceType] === '' ? null : Math.round(Number(priceDraft[srv.serviceType]) * 100),
         documentExamples: srv.documentExamples,
         isVisible: srv.isVisible,
       }),
     });
-    if (res.ok) {
-      setContentMsg(`Updated service: ${srv.displayName}`);
-      loadOwnerResources();
-    } else {
-      const data = await res.json().catch(() => ({}));
-      setContentMsg(data.message || 'Could not update service.');
+    if (res) {
+      const saved = await res.json() as ServiceItem;
+      setServices(prev => prev.map(item => item.serviceType === saved.serviceType ? saved : item));
+      setPriceDraft(prev => { const next = { ...prev }; delete next[saved.serviceType]; return next; });
+      setContentMsg('Service saved.');
     }
   }
 
   async function handleLogout() {
-    await fetch(`${API_BASE}/api/v1/auth/logout`, { method: 'POST', credentials: 'include' });
-    router.replace('/admin/login');
+    try {
+      const res = await fetch(`${API_BASE}/api/v1/auth/logout`, { method: 'POST', credentials: 'include' });
+      if (res.ok || res.status === 401) { router.replace('/admin/login'); return; }
+    } catch {}
+    setContentMsg('Sign-out failed. Please retry.');
   }
 
   if (loadingAuth) {
@@ -360,7 +410,7 @@ export function AdminDashboardClient() {
     );
   }
 
-  if (!staff) return null;
+  if (!staff) return authError ? <main className="p-8" role="alert">{authError} <button onClick={() => location.reload()}>Retry</button></main> : null;
 
   return (
     <div className="min-h-screen bg-ivory">
@@ -405,10 +455,10 @@ export function AdminDashboardClient() {
         </div>
 
         {/* Tabs */}
-        <div className="mx-auto flex max-w-7xl gap-2 px-6 pb-3">
+        <div className="mx-auto flex max-w-7xl flex-wrap gap-2 px-6 pb-3">
           <button
             type="button"
-            onClick={() => setActiveTab('enquiries')}
+            aria-pressed={activeTab === 'enquiries'} onClick={() => { location.hash = 'enquiries'; }}
             className={`rounded-full px-4 py-1.5 text-xs font-semibold transition ${
               activeTab === 'enquiries'
                 ? 'bg-espresso text-ivory'
@@ -421,7 +471,7 @@ export function AdminDashboardClient() {
             <>
               <button
                 type="button"
-                onClick={() => setActiveTab('content')}
+                aria-pressed={activeTab === 'content'} onClick={() => { location.hash = 'content'; }}
                 className={`rounded-full px-4 py-1.5 text-xs font-semibold transition ${
                   activeTab === 'content'
                     ? 'bg-espresso text-ivory'
@@ -432,7 +482,7 @@ export function AdminDashboardClient() {
               </button>
               <button
                 type="button"
-                onClick={() => setActiveTab('services')}
+                aria-pressed={activeTab === 'services'} onClick={() => { location.hash = 'services'; }}
                 className={`rounded-full px-4 py-1.5 text-xs font-semibold transition ${
                   activeTab === 'services'
                     ? 'bg-espresso text-ivory'
@@ -446,9 +496,9 @@ export function AdminDashboardClient() {
         </div>
       </header>
 
-      <main className="mx-auto max-w-7xl px-6 py-8">
+      <main className="mx-auto max-w-7xl px-3 sm:px-6 py-8">
         {contentMsg && (
-          <div className="mb-6 flex items-center gap-2 rounded-xl border border-gold/40 bg-cream px-4 py-3 text-sm text-espresso">
+          <div role="status" className="mb-6 flex items-center gap-2 rounded-xl border border-gold/40 bg-cream px-4 py-3 text-sm text-espresso">
             <CheckCircle2 className="h-4 w-4 text-brass" />
             {contentMsg}
           </div>
@@ -478,7 +528,16 @@ export function AdminDashboardClient() {
                     <button
                       key={st || 'all'}
                       type="button"
-                      onClick={() => setStatusFilter(st)}
+                      aria-pressed={statusFilter === st}
+                      disabled={updatingStatus}
+                      onClick={() => {
+                        if (statusFilter === st) return;
+                        listRequest.current?.abort();
+                        detailRequest.current?.abort();
+                        currentId.current = '';
+                        setSelectedDetail(null); setDetailError(null); setNextCursor(null);
+                        setEnquiries([]); setLoadingList(true); setStatusFilter(st);
+                      }}
                       className={`rounded-full px-3 py-1 text-xs font-semibold capitalize transition ${
                         statusFilter === st
                           ? 'bg-espresso text-ivory'
@@ -494,7 +553,8 @@ export function AdminDashboardClient() {
                   {loadingList && enquiries.length === 0 && (
                     <p className="py-8 text-center text-sm text-stone">Loading enquiries…</p>
                   )}
-                  {!loadingList && enquiries.length === 0 && (
+                  {listError && <p role="alert" className="py-3 text-red-800">{listError}</p>}
+                  {!listError && !loadingList && enquiries.length === 0 && (
                     <p className="py-8 text-center text-sm text-stone">
                       No enquiries found for this filter.
                     </p>
@@ -505,7 +565,7 @@ export function AdminDashboardClient() {
                       <button
                         key={item.enquiryId}
                         type="button"
-                        onClick={() => openEnquiry(item.enquiryId)}
+                        disabled={updatingStatus} onClick={() => openEnquiry(item.enquiryId)}
                         className={`block w-full px-3 py-3.5 text-left transition ${
                           isSelected ? 'rounded-xl bg-linen' : 'hover:bg-ivory'
                         }`}
@@ -537,6 +597,7 @@ export function AdminDashboardClient() {
                 {nextCursor && (
                   <button
                     type="button"
+                    disabled={loadingList}
                     onClick={() => loadEnquiries(nextCursor, true)}
                     className="mt-4 w-full rounded-full border border-hairline bg-ivory py-2 text-xs font-semibold text-espresso hover:border-gold"
                   >
@@ -548,6 +609,7 @@ export function AdminDashboardClient() {
 
             {/* Detail column */}
             <div className="lg:col-span-7">
+              {!selectedDetail && detailError && <p role="alert">{detailError}</p>}
               {!selectedDetail ? (
                 <div className="editorial-card flex h-80 items-center justify-center rounded-2xl p-8 text-center text-sm text-stone">
                   Select an enquiry from the list to inspect details, contact the visitor, or
@@ -711,10 +773,10 @@ export function AdminDashboardClient() {
                       </h4>
                       <div className="grid gap-3 sm:grid-cols-2">
                         <div>
-                          <label className="block text-xs font-semibold text-bark">
+                          <label htmlFor="agreed-date-amp-time-edmonton" className="block text-xs font-semibold text-bark">
                             Agreed Date &amp; Time (Edmonton) *
                           </label>
-                          <input
+                          <input id="agreed-date-amp-time-edmonton"
                             type="datetime-local"
                             value={confirmDateTime}
                             onChange={(e) => setConfirmDateTime(e.target.value)}
@@ -722,10 +784,10 @@ export function AdminDashboardClient() {
                           />
                         </div>
                         <div>
-                          <label className="block text-xs font-semibold text-bark">
+                          <label htmlFor="agreed-total-fee-cad" className="block text-xs font-semibold text-bark">
                             Agreed Total Fee (CAD $) *
                           </label>
-                          <input
+                          <input id="agreed-total-fee-cad"
                             type="number"
                             min="0"
                             step="0.01"
@@ -736,10 +798,10 @@ export function AdminDashboardClient() {
                           />
                         </div>
                         <div className="sm:col-span-2">
-                          <label className="block text-xs font-semibold text-bark">
+                          <label htmlFor="agreed-meeting-location" className="block text-xs font-semibold text-bark">
                             Agreed Meeting Location *
                           </label>
-                          <input
+                          <input id="agreed-meeting-location"
                             type="text"
                             placeholder="e.g., Client residence in Sherwood Park"
                             value={confirmLocation}
@@ -777,12 +839,12 @@ export function AdminDashboardClient() {
         {/* TAB 2: WEBSITE CONTENT & PROFILE (Owner only) */}
         {activeTab === 'content' && staff.role === 'owner' && settings && (
           <div className="grid gap-8 lg:grid-cols-12">
-            <form onSubmit={saveSiteSettings} className="editorial-card rounded-2xl p-6 lg:col-span-6">
+            <form onSubmit={saveSiteSettings} className="editorial-card rounded-2xl min-w-0 p-4 sm:p-6 lg:col-span-6">
               <h2 className="font-serif text-xl font-bold text-espresso">Business Details &amp; SEO</h2>
               <div className="mt-4 space-y-3">
                 <div>
-                  <label className="block text-xs font-semibold text-bark">Business Name</label>
-                  <input
+                  <label htmlFor="business-name" className="block text-xs font-semibold text-bark">Business Name</label>
+                  <input id="business-name"
                     type="text"
                     value={settings.businessName}
                     onChange={(e) => setSettings({ ...settings, businessName: e.target.value })}
@@ -790,8 +852,8 @@ export function AdminDashboardClient() {
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-bark">Tagline</label>
-                  <input
+                  <label htmlFor="tagline" className="block text-xs font-semibold text-bark">Tagline</label>
+                  <input id="tagline"
                     type="text"
                     value={settings.tagline || ''}
                     onChange={(e) => setSettings({ ...settings, tagline: e.target.value })}
@@ -800,8 +862,8 @@ export function AdminDashboardClient() {
                 </div>
                 <div className="grid gap-3 sm:grid-cols-2">
                   <div>
-                    <label className="block text-xs font-semibold text-bark">Contact Phone</label>
-                    <input
+                    <label htmlFor="contact-phone" className="block text-xs font-semibold text-bark">Contact Phone</label>
+                    <input id="contact-phone"
                       type="text"
                       value={settings.contactPhone}
                       onChange={(e) => setSettings({ ...settings, contactPhone: e.target.value })}
@@ -809,8 +871,8 @@ export function AdminDashboardClient() {
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-semibold text-bark">Contact Email</label>
-                    <input
+                    <label htmlFor="contact-email" className="block text-xs font-semibold text-bark">Contact Email</label>
+                    <input id="contact-email"
                       type="email"
                       value={settings.contactEmail}
                       onChange={(e) => setSettings({ ...settings, contactEmail: e.target.value })}
@@ -819,8 +881,8 @@ export function AdminDashboardClient() {
                   </div>
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-bark">Service Area Text</label>
-                  <input
+                  <label htmlFor="service-area-text" className="block text-xs font-semibold text-bark">Service Area Text</label>
+                  <input id="service-area-text"
                     type="text"
                     value={settings.serviceAreaText || ''}
                     onChange={(e) => setSettings({ ...settings, serviceAreaText: e.target.value })}
@@ -828,10 +890,10 @@ export function AdminDashboardClient() {
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-bark">
+                  <label htmlFor="seo-meta-title-max-chars" className="block text-xs font-semibold text-bark">
                     SEO Meta Title (max 60 chars)
                   </label>
-                  <input
+                  <input id="seo-meta-title-max-chars"
                     type="text"
                     maxLength={60}
                     value={settings.seo.metaTitle || ''}
@@ -845,10 +907,10 @@ export function AdminDashboardClient() {
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-bark">
+                  <label htmlFor="seo-meta-description-max-chars" className="block text-xs font-semibold text-bark">
                     SEO Meta Description (max 160 chars)
                   </label>
-                  <textarea
+                  <textarea id="seo-meta-description-max-chars"
                     rows={2}
                     maxLength={160}
                     value={settings.seo.metaDescription || ''}
@@ -863,8 +925,8 @@ export function AdminDashboardClient() {
                 </div>
                 <div className="grid gap-3 sm:grid-cols-3">
                   <div>
-                    <label className="block text-xs font-semibold text-bark">Facebook HTTPS URL</label>
-                    <input
+                    <label htmlFor="facebook-https-url" className="block text-xs font-semibold text-bark">Facebook HTTPS URL</label>
+                    <input id="facebook-https-url"
                       type="url"
                       placeholder="https://..."
                       value={settings.socialLinks.facebook || ''}
@@ -878,8 +940,8 @@ export function AdminDashboardClient() {
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-semibold text-bark">Google Business URL</label>
-                    <input
+                    <label htmlFor="google-business-url" className="block text-xs font-semibold text-bark">Google Business URL</label>
+                    <input id="google-business-url"
                       type="url"
                       placeholder="https://..."
                       value={settings.socialLinks.google || ''}
@@ -893,8 +955,8 @@ export function AdminDashboardClient() {
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-semibold text-bark">LinkedIn HTTPS URL</label>
-                    <input
+                    <label htmlFor="linkedin-https-url" className="block text-xs font-semibold text-bark">LinkedIn HTTPS URL</label>
+                    <input id="linkedin-https-url"
                       type="url"
                       placeholder="https://..."
                       value={settings.socialLinks.linkedin || ''}
@@ -908,6 +970,12 @@ export function AdminDashboardClient() {
                     />
                   </div>
                 </div>
+                <fieldset><legend className="font-semibold">Business hours</legend>
+                  {Array.from(new Set(['monday','tuesday','wednesday','thursday','friday','saturday','sunday', ...Object.keys(settings.businessHours || {})])).map(day =>
+                    <label key={day} className="mt-2 block text-xs capitalize">{day}
+                      <input className="mt-1 block w-full rounded-xl border px-3 py-2" value={settings.businessHours?.[day] || ''} onChange={e => setSettings({...settings, businessHours: {...settings.businessHours, [day]: e.target.value}})} />
+                    </label>)}
+                </fieldset>
                 <button
                   type="submit"
                   className="mt-2 rounded-full bg-espresso px-6 py-2.5 text-xs font-semibold text-ivory hover:bg-bark"
@@ -918,23 +986,25 @@ export function AdminDashboardClient() {
             </form>
 
             {/* Profile entries manager */}
-            <div className="editorial-card rounded-2xl p-6 lg:col-span-6">
+            <div className="editorial-card rounded-2xl min-w-0 p-4 sm:p-6 lg:col-span-6">
               <h2 className="font-serif text-xl font-bold text-espresso">
                 Consultant Profile Entries
               </h2>
-              <form onSubmit={addProfileEntry} className="mt-4 space-y-2.5 rounded-xl bg-ivory p-4">
-                <div className="grid gap-2.5 sm:grid-cols-2">
-                  <select
-                    value={newEntrySection}
+              <form id="profile-editor" onSubmit={addProfileEntry} className="mt-4 space-y-2.5 rounded-xl bg-ivory p-4">
+                <div className="grid gap-2.5">
+                  <label htmlFor="profile-section" className="block text-xs">Section{profileErrors.section && <span role="alert" className="block text-red-800">{profileErrors.section}</span>}</label>
+                  <select id="profile-section"
+                    disabled={Boolean(editingEntry)} value={newEntrySection}
                     onChange={(e) => setNewEntrySection(e.target.value as ProfileSection)}
-                    className="rounded-xl border border-hairline bg-cream px-3 py-2 text-xs font-semibold text-espresso"
+                    className="min-w-0 w-full rounded-xl border border-hairline bg-cream px-3 py-2 text-xs font-semibold text-espresso"
                   >
                     <option value="education">Education</option>
                     <option value="certifications">Certifications</option>
                     <option value="projects">Projects</option>
                     <option value="volunteering">Volunteering &amp; NAIT Mentorship</option>
                   </select>
-                  <input
+                  <label htmlFor="profile-year" className="block text-xs">Year{profileErrors.year && <span role="alert" className="block text-red-800">{profileErrors.year}</span>}</label>
+                  <input id="profile-year"
                     type="number"
                     placeholder="Year (e.g. 2025)"
                     value={newEntryYear}
@@ -942,7 +1012,8 @@ export function AdminDashboardClient() {
                     className="rounded-xl border border-hairline bg-cream px-3 py-2 text-xs"
                   />
                 </div>
-                <input
+                <label htmlFor="profile-title" className="block text-xs">Title{profileErrors.title && <span role="alert" className="block text-red-800">{profileErrors.title}</span>}</label>
+                  <input id="profile-title"
                   type="text"
                   required
                   placeholder="Title (e.g., B.Sc. / COR Readiness Lead)"
@@ -950,27 +1021,33 @@ export function AdminDashboardClient() {
                   onChange={(e) => setNewEntryTitle(e.target.value)}
                   className="w-full rounded-xl border border-hairline bg-cream px-3 py-2 text-xs"
                 />
-                <input
+                <label htmlFor="profile-organisation" className="block text-xs">Organisation{profileErrors.organisation && <span role="alert" className="block text-red-800">{profileErrors.organisation}</span>}</label>
+                  <input id="profile-organisation"
                   type="text"
                   placeholder="Organisation (e.g., NAIT)"
                   value={newEntryOrg}
                   onChange={(e) => setNewEntryOrg(e.target.value)}
                   className="w-full rounded-xl border border-hairline bg-cream px-3 py-2 text-xs"
                 />
-                <textarea
+                <label htmlFor="profile-summary" className="block text-xs">Summary{profileErrors.summary && <span role="alert" className="block text-red-800">{profileErrors.summary}</span>}</label>
+                  <textarea id="profile-summary"
                   rows={2}
                   placeholder="Short summary..."
                   value={newEntrySummary}
                   onChange={(e) => setNewEntrySummary(e.target.value)}
                   className="w-full rounded-xl border border-hairline bg-cream px-3 py-2 text-xs"
                 />
+                <label className="block text-xs">Display order (lowest first)
+                  <input type="number" min="0" max="1000" required value={sortOrder} onChange={e => setSortOrder(e.target.value)} className="mt-1 block w-full rounded-xl border px-3 py-2" />
+                </label>
                 <button
                   type="submit"
                   className="inline-flex items-center gap-1.5 rounded-full bg-espresso px-4 py-2 text-xs font-semibold text-ivory hover:bg-bark"
                 >
                   <Plus className="h-3.5 w-3.5" />
-                  Add Profile Entry
+                  {editingEntry ? 'Save profile entry' : 'Add Profile Entry'}
                 </button>
+                {editingEntry && <button type="button" onClick={() => { setEditingEntry(null); setNewEntryTitle(''); setNewEntryOrg(''); setNewEntryYear(''); setNewEntrySummary(''); setSortOrder('0'); setProfileErrors({}); }}>Cancel edit</button>}
               </form>
 
               <div className="mt-5 space-y-4">
@@ -985,7 +1062,7 @@ export function AdminDashboardClient() {
                           {(profile[sec] || []).map((entry) => (
                             <li
                               key={entry.id}
-                              className="flex items-start justify-between gap-3 rounded-xl border border-hairline bg-ivory/70 p-3 text-xs"
+                              className="flex flex-wrap items-start justify-between gap-3 break-words rounded-xl border border-hairline bg-ivory/70 p-3 text-xs"
                             >
                               <div>
                                 <p className="font-semibold text-espresso">
@@ -996,6 +1073,12 @@ export function AdminDashboardClient() {
                                   <p className="text-taupe">{entry.organisation}</p>
                                 )}
                               </div>
+                              <button type="button" aria-label={`Edit ${entry.title}`} className="underline" onClick={() => {
+                                setEditingEntry(entry); setNewEntrySection(entry.section); setNewEntryTitle(entry.title);
+                                setNewEntryOrg(entry.organisation || ''); setNewEntrySummary(entry.summary || '');
+                                setNewEntryYear(entry.year?.toString() || ''); setSortOrder(String(entry.sortOrder)); setProfileErrors({});
+                                document.getElementById('profile-title')?.focus();
+                              }}>Edit</button>
                               <button
                                 type="button"
                                 onClick={() => deleteProfileEntry(entry)}
@@ -1019,7 +1102,7 @@ export function AdminDashboardClient() {
         {activeTab === 'services' && staff.role === 'owner' && (
           <div className="space-y-4">
             {services.map((srv, idx) => (
-              <div key={srv.serviceType} className="editorial-card rounded-2xl p-5">
+              <div role="group" aria-label={srv.displayName} key={srv.serviceType} className="editorial-card rounded-2xl p-5">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="font-mono text-xs font-semibold uppercase text-brass">
                     {srv.serviceType}
@@ -1039,8 +1122,8 @@ export function AdminDashboardClient() {
                 </div>
                 <div className="mt-3 grid gap-3 sm:grid-cols-2">
                   <div>
-                    <label className="block text-xs font-semibold text-bark">Display Name</label>
-                    <input
+                    <label htmlFor={`display-name-${srv.serviceType}`} className="block text-xs font-semibold text-bark">Display Name</label>
+                    <input id={`display-name-${srv.serviceType}`}
                       type="text"
                       value={srv.displayName}
                       onChange={(e) => {
@@ -1052,28 +1135,21 @@ export function AdminDashboardClient() {
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-semibold text-bark">
-                      Starting Price (CAD cents, e.g. 2500 = $25; blank = Quoted on enquiry)
+                    <label htmlFor={`starting-price-in-cad-leave-blank-for-a-quote-${srv.serviceType}`} className="block text-xs font-semibold text-bark">
+                      Starting price in CAD (leave blank for a quote)
                     </label>
-                    <input
+                    <input id={`starting-price-in-cad-leave-blank-for-a-quote-${srv.serviceType}`}
                       type="number"
                       min="0"
-                      value={srv.startingPriceCadCents ?? ''}
-                      onChange={(e) => {
-                        const copy = [...services];
-                        copy[idx] = {
-                          ...srv,
-                          startingPriceCadCents:
-                            e.target.value === '' ? null : Number(e.target.value),
-                        };
-                        setServices(copy);
-                      }}
+                      step="0.01"
+                      value={priceDraft[srv.serviceType] ?? (srv.startingPriceCadCents === null ? '' : (srv.startingPriceCadCents / 100).toFixed(2))}
+                      onChange={e => setPriceDraft(prev => ({...prev, [srv.serviceType]: e.target.value}))}
                       className="mt-1 w-full rounded-xl border border-hairline bg-ivory px-3 py-2 text-sm"
                     />
                   </div>
                   <div className="sm:col-span-2">
-                    <label className="block text-xs font-semibold text-bark">Description</label>
-                    <textarea
+                    <label htmlFor={`description-${srv.serviceType}`} className="block text-xs font-semibold text-bark">Description</label>
+                    <textarea id={`description-${srv.serviceType}`}
                       rows={2}
                       value={srv.description || ''}
                       onChange={(e) => {
@@ -1085,6 +1161,9 @@ export function AdminDashboardClient() {
                     />
                   </div>
                 </div>
+                <label className="mt-3 block text-xs font-semibold">Document examples
+                  <textarea className="mt-1 block w-full rounded-xl border px-3 py-2" value={srv.documentExamples || ''} onChange={e => setServices(services.map((item,i) => i === idx ? {...item, documentExamples:e.target.value} : item))} />
+                </label>
                 <button
                   type="button"
                   onClick={() => saveService(srv)}

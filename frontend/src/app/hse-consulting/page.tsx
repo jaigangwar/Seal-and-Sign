@@ -1,3 +1,4 @@
+import { formatCadFromCents } from '@/lib/format';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import {
@@ -48,7 +49,7 @@ export default async function HseConsultingPage() {
     <>
       <Navbar settings={settings} />
 
-      <main className="mx-auto max-w-7xl px-4 pt-8 sm:px-6 sm:pt-12">
+      <main id="main-content" tabIndex={-1} className="mx-auto max-w-7xl px-4 pt-8 sm:px-6 sm:pt-12">
         {/* Breadcrumb */}
         <nav aria-label="Breadcrumb" className="flex items-center gap-2 text-xs text-stone">
           <Link href="/" className="hover:text-espresso">
@@ -88,7 +89,7 @@ export default async function HseConsultingPage() {
                     Discipline 02 • Employers &amp; Site Managers
                   </span>
                   <h1 className="mt-3 font-serif text-3xl font-bold leading-tight text-ivory sm:text-4xl">
-                    Workplace HSE Consulting &amp; COR / SECOR Readiness
+                    {hseService?.displayName || 'HSE Consulting'}
                   </h1>
                 </div>
               </div>
@@ -99,6 +100,8 @@ export default async function HseConsultingPage() {
                     'We partner with Greater Edmonton employers, contractors, and operational leaders to build practical Alberta OHS-compliant safety programs from scratch, tighten field compliance, and prepare organizations for COR or SECOR certification.'}
                 </p>
 
+                {hseService && <p className="mt-3 font-semibold">{hseService.startingPriceCadCents === null ? 'Quoted on enquiry' : 'From ' + formatCadFromCents(hseService.startingPriceCadCents)}</p>}
+                {hseService?.documentExamples && <p className="mt-2 text-sm">{hseService.documentExamples}</p>}
                 <div className="mt-5 flex flex-wrap gap-2 text-xs font-semibold text-bark">
                   <span className="inline-flex items-center gap-1.5 rounded-full border border-hairline bg-ivory px-3.5 py-1.5">
                     <Check className="h-3.5 w-3.5 text-brass" />
@@ -167,7 +170,7 @@ export default async function HseConsultingPage() {
 
               <div className="mt-5 overflow-x-auto rounded-2xl border border-ivory/15">
                 <table className="w-full text-left text-xs max-sm:[&_td]:px-2 max-sm:[&_th]:px-2">
-                  <thead className="bg-ivory/10 text-[11px] uppercase tracking-wider text-gold">
+                  <thead className="bg-ivory/10 text-[11px] uppercase tracking-wider text-sand">
                     <tr>
                       <th className="px-4 py-3 font-semibold">Criteria</th>
                       <th className="px-4 py-3 font-semibold">COR</th>
@@ -253,7 +256,7 @@ export default async function HseConsultingPage() {
                                 </span>
                               )}
                             </div>
-                            {entry.organisation && (
+                            {entry.organisation && !entry.organisation.includes("Editable in Admin") && (
                               <p className="mt-0.5 text-xs font-medium text-stone">
                                 {entry.organisation}
                               </p>
@@ -274,8 +277,8 @@ export default async function HseConsultingPage() {
           </div>
 
           {/* RIGHT STICKY / STATIC ENQUIRY FORM COLUMN */}
-          <div className="min-w-0 lg:sticky lg:top-28">
-            <StickyEnquiryForm mode="hse" settings={settings} />
+          <div className="min-w-0 ">
+            <StickyEnquiryForm services={services} mode="hse" settings={settings} />
           </div>
         </div>
       </main>

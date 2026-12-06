@@ -13,12 +13,11 @@ import {
   RotateCcw,
 } from 'lucide-react';
 import { API_BASE } from '@/lib/api';
-import type { ServiceType, SiteSettings, TimingPreference } from '@/lib/defaults';
+import type { ServiceItem, ServiceType, SiteSettings, TimingPreference } from '@/lib/defaults';
 import {
   cleanPhoneHref,
   formatEdmontonDateTime,
   generateUuid,
-  SERVICE_TYPE_LABELS,
 } from '@/lib/format';
 
 declare global {
@@ -26,7 +25,7 @@ declare global {
     turnstile?: {
       render: (
         el: HTMLElement,
-        opts: { sitekey: string; size: 'compact' | 'flexible'; callback: (token: string) => void; 'expired-callback'?: () => void }
+        opts: { sitekey: string; size: 'compact' | 'flexible'; callback: (token: string) => void; 'expired-callback'?: () => void; 'error-callback'?: () => void }
       ) => string;
       reset: (widgetId?: string) => void;
       remove: (widgetId: string) => void;
@@ -37,9 +36,11 @@ declare global {
 interface StickyEnquiryFormProps {
   mode: 'document' | 'hse';
   settings: SiteSettings;
+  services: ServiceItem[];
 }
 
 interface EnquiryReceipt {
+  serviceLabel: string;
   enquiryId: string;
   status: string;
   createdAt: string;
@@ -61,26 +62,13 @@ const TIMING_OPTIONS: { value: TimingPreference; label: string }[] = [
   { value: 'urgent_same_day', label: 'Urgent Same-Day' },
 ];
 
-export function StickyEnquiryForm({ mode, settings }: StickyEnquiryFormProps) {
-  const serviceOptions: { value: ServiceType; label: string }[] =
-    mode === 'document'
-      ? [
-          { value: 'oath', label: 'Oath Commissioning' },
-          { value: 'printing', label: 'Document Printing' },
-          { value: 'printing_and_oath', label: 'Printing + Commissioning' },
-          { value: 'oath_and_hse', label: 'Both Oath & HSE' },
-        ]
-      : [
-          { value: 'hse', label: 'Workplace HSE Consulting' },
-          { value: 'oath_and_hse', label: 'HSE + Document Commissioning' },
-          { value: 'oath', label: 'Oath Commissioning Only' },
-        ];
-
-  const defaultService: ServiceType = mode === 'document' ? 'oath' : 'hse';
-
-  const [serviceType, setServiceType] = useState<ServiceType>(defaultService);
-  const [serviceArea, setServiceArea] = useState<string>('Edmonton');
-  const [timingPreference, setTimingPreference] = useState<TimingPreference>('weekday_daytime');
+export function StickyEnquiryForm({ mode, settings, services }: StickyEnquiryFormProps) {
+  const serviceOptions = services.filter(s => mode === 'document' ? s.serviceType !== 'hse' : ['hse', 'oath_and_hse', 'oath'].includes(s.serviceType))
+    .map(s => ({ value: s.serviceType, label: s.displayName }));
+  const defaultService = serviceOptions.find(s => s.value === (mode === 'document' ? 'oath' : 'hse'))?.value ?? serviceOptions[0]?.value;
+  const [serviceType, setServiceType] = useState<ServiceType | undefined>(defaultService);
+  const [serviceArea, setServiceArea] = useState('');
+  const [timingPreference, setTimingPreference] = useState<TimingPreference | ''>('');
   const [contactName, setContactName] = useState('');
   const [contactPhone, setContactPhone] = useState('');
   const [contactEmail, setContactEmail] = useState('');
@@ -97,7 +85,33 @@ export function StickyEnquiryForm({ mode, settings }: StickyEnquiryFormProps) {
   const turnstileRef = useRef<HTMLDivElement | null>(null);
   const widgetIdRef = useRef<string | null>(null);
 
-  const siteKey = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY?.trim();
+  const submittedPayload = useRef('');
+  const [widgetAttempt, setWidgetAttempt] = useState(0);
+  const [widgetFailed, setWidgetFailed] = useState(false);
+  const [siteKey, setSiteKey] = useState('');
+  const [formToken, setFormToken] = useState('');
+  const [verificationError, setVerificationError] = useState('');
+  const [tokenAttempt, setTokenAttempt] = useState(0);
+  useEffect(() => {
+    if (receipt) return;
+    const controller = new AbortController();
+    setVerificationError('');
+    setFormToken('');
+    async function loadToken() {
+      const res = await fetch('/api/v1/enquiries/form-token', { cache: 'no-store', signal: controller.signal });
+      if (res.status === 429) throw new Error('Please retry verification in ' + Math.max(1, Math.ceil(Number(res.headers.get('Retry-After') || 900) / 60)) + ' minute(s).');
+      if (!res.ok) throw new Error();
+      const data = await res.json();
+      if (!data.siteKey && !data.formToken) throw new Error();
+      if (controller.signal.aborted) return;
+      setSiteKey(data.siteKey || '');
+      setFormToken(data.formToken || '');
+    }
+    loadToken().catch(err => {
+      if (!controller.signal.aborted) setVerificationError(err.message?.startsWith('Please retry') ? err.message : 'Unable to verify this form. Retry or contact us directly.');
+    });
+    return () => controller.abort();
+  }, [receipt, tokenAttempt]);
 
   useEffect(() => {
     if (receipt || !siteKey || !turnstileRef.current) return;
@@ -107,12 +121,14 @@ export function StickyEnquiryForm({ mode, settings }: StickyEnquiryFormProps) {
         widgetIdRef.current = window.turnstile.render(turnstileRef.current, {
           sitekey: siteKey,
           size: turnstileRef.current.clientWidth < 300 ? 'compact' : 'flexible',
-          callback: (token: string) => setTurnstileToken(token),
+          callback: (token: string) => { setTurnstileToken(token); setWidgetFailed(false); },
+          'error-callback': () => { setTurnstileToken(''); setWidgetFailed(true); },
           'expired-callback': () => setTurnstileToken(''),
         });
       }
     };
 
+    const failed = () => { setWidgetFailed(true); setTurnstileToken(''); };
     const scriptId = 'cf-turnstile-script';
     let script = document.getElementById(scriptId) as HTMLScriptElement | null;
     if (window.turnstile) {
@@ -126,17 +142,15 @@ export function StickyEnquiryForm({ mode, settings }: StickyEnquiryFormProps) {
         document.head.appendChild(script);
       }
       script.addEventListener('load', mountWidget);
+      script.addEventListener('error', failed);
     }
     return () => {
+      script?.removeEventListener('error', failed);
       script?.removeEventListener('load', mountWidget);
       if (widgetIdRef.current) window.turnstile?.remove(widgetIdRef.current);
       widgetIdRef.current = null;
     };
-  }, [siteKey, receipt]);
-
-  const markEdited = () => {
-    idempotencyKeyRef.current = generateUuid();
-  };
+  }, [siteKey, receipt, widgetAttempt]);
 
   function validateLocally(): Record<string, string> {
     const errs: Record<string, string> = {};
@@ -148,14 +162,14 @@ export function StickyEnquiryForm({ mode, settings }: StickyEnquiryFormProps) {
     const trimmedPhone = contactPhone.trim();
     if (!trimmedEmail && !trimmedPhone) {
       errs.contactPhone = 'Provide at least a phone number or an email address.';
-      errs.contactEmail = 'Provide at least a phone number or an email address.';
+
     }
     if (trimmedEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
       errs.contactEmail = 'Please enter a valid email address.';
     }
     if (trimmedPhone) {
       const digits = (trimmedPhone.match(/\d/g) || []).length;
-      if (digits < 10 || digits > 15) {
+      if (!/^[\d+\-().\s]+$/.test(trimmedPhone) || digits < 10 || digits > 15) {
         errs.contactPhone = 'Phone number must include 10 to 15 digits.';
       }
     }
@@ -163,6 +177,7 @@ export function StickyEnquiryForm({ mode, settings }: StickyEnquiryFormProps) {
     if (trimmedMessage.length > 0 && (trimmedMessage.length < 10 || trimmedMessage.length > 1500)) {
       errs.message = 'If included, your note must be between 10 and 1500 characters.';
     }
+    if (!siteKey && !formToken) errs.formToken = verificationError || 'Preparing the form. Please try again in a moment.';
     if (siteKey && !turnstileToken) {
       errs.turnstileToken = 'Please complete the security verification check.';
     }
@@ -171,10 +186,14 @@ export function StickyEnquiryForm({ mode, settings }: StickyEnquiryFormProps) {
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+    if (submitting || !serviceType) return;
     setBannerError(null);
     const localErrors = validateLocally();
     if (Object.keys(localErrors).length > 0) {
       setFieldErrors(localErrors);
+      setBannerError('Please check the highlighted fields.');
+      const field = (e.currentTarget as HTMLFormElement).elements.namedItem(Object.keys(localErrors)[0]);
+      if (field instanceof HTMLElement) field.focus();
       return;
     }
     setFieldErrors({});
@@ -190,6 +209,12 @@ export function StickyEnquiryForm({ mode, settings }: StickyEnquiryFormProps) {
     if (serviceArea.trim()) payload.serviceArea = serviceArea.trim();
     if (timingPreference) payload.timingPreference = timingPreference;
     if (message.trim()) payload.message = message.trim();
+    const fingerprint = JSON.stringify(payload);
+    if (submittedPayload.current !== fingerprint) {
+      submittedPayload.current = fingerprint;
+      idempotencyKeyRef.current = generateUuid();
+    }
+    if (formToken) payload.formToken = formToken;
     if (turnstileToken) payload.turnstileToken = turnstileToken;
 
     try {
@@ -205,22 +230,25 @@ export function StickyEnquiryForm({ mode, settings }: StickyEnquiryFormProps) {
       const data = await res.json().catch(() => ({}));
 
       if (res.status === 201 && data.enquiryId) {
-        setReceipt(data as EnquiryReceipt);
+        setReceipt({ ...data, serviceLabel: serviceOptions.find(option => option.value === serviceType)?.label || serviceType });
+        document.getElementById('enquiry-form')?.focus();
         return;
       }
 
       if (res.status === 422 && data.fields) {
+        if (data.fields.formToken) setTokenAttempt(n => n + 1);
         if (data.fields.turnstileToken && widgetIdRef.current) {
           window.turnstile?.reset(widgetIdRef.current);
           setTurnstileToken('');
         }
         setFieldErrors(data.fields);
-        setBannerError('Please review the highlighted fields below.');
+        setBannerError(Object.values(data.fields).join(' '));
         return;
       }
 
       if (res.status === 429) {
-        setBannerError('Too many enquiries sent recently. Please wait a minute or call us directly.');
+        const seconds = Number(res.headers.get('Retry-After'));
+        setBannerError(seconds > 0 ? `Please retry in ${Math.ceil(seconds / 60)} minute(s), or contact us directly.` : 'Please retry later or contact us directly.');
         return;
       }
 
@@ -236,7 +264,7 @@ export function StickyEnquiryForm({ mode, settings }: StickyEnquiryFormProps) {
       );
     } catch {
       setBannerError(
-        'Network error while reaching the booking server. Your details are saved—click Submit to retry or call us directly.'
+        'Network error while reaching the booking server. Keep this page open to retain your entries, then retry or contact us directly.'
       );
     } finally {
       setSubmitting(false);
@@ -245,6 +273,10 @@ export function StickyEnquiryForm({ mode, settings }: StickyEnquiryFormProps) {
 
   function resetForm() {
     setReceipt(null);
+    setServiceArea('');
+    setTimingPreference('');
+    setServiceType(defaultService);
+    submittedPayload.current = '';
     setContactName('');
     setContactEmail('');
     setContactPhone('');
@@ -260,6 +292,7 @@ export function StickyEnquiryForm({ mode, settings }: StickyEnquiryFormProps) {
   return (
     <aside
       id="enquiry-form"
+      tabIndex={-1}
       aria-label="Service enquiry form"
       className="editorial-card scroll-mt-28 rounded-3xl p-6 sm:p-7"
     >
@@ -307,7 +340,7 @@ export function StickyEnquiryForm({ mode, settings }: StickyEnquiryFormProps) {
             <div className="flex justify-between gap-3">
               <dt className="font-semibold uppercase tracking-wider text-stone">Service</dt>
               <dd className="text-right font-medium text-espresso">
-                {SERVICE_TYPE_LABELS[serviceType]}
+                {receipt.serviceLabel}
               </dd>
             </div>
             <div className="flex justify-between gap-3">
@@ -337,17 +370,16 @@ export function StickyEnquiryForm({ mode, settings }: StickyEnquiryFormProps) {
           </button>
         </div>
       ) : (
-        <form onSubmit={handleSubmit} noValidate className="mt-5 space-y-4">
-          {bannerError && (
-            <div
-              role="alert"
-              className="flex items-start gap-2.5 rounded-xl border border-red-300 bg-red-50/90 p-3.5 text-xs text-red-900"
-            >
-              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-700" />
-              <span>{bannerError}</span>
-            </div>
-          )}
+        <form onSubmit={handleSubmit} onBlur={() => {
+          if (Object.keys(fieldErrors).length) {
+            const next = validateLocally();
+            setFieldErrors(next);
+            if (!Object.keys(next).length) setBannerError(null);
+          }
+        }} noValidate className="mt-5"><fieldset disabled={submitting} className="min-w-0 space-y-4">
 
+
+          {!serviceOptions.length && <p role="status">No services are available for online enquiry. Please contact us directly.</p>}
           {/* Step 1: Service selector */}
           <fieldset>
             <legend className="text-xs font-semibold uppercase tracking-[0.12em] text-bark">
@@ -359,10 +391,11 @@ export function StickyEnquiryForm({ mode, settings }: StickyEnquiryFormProps) {
                 return (
                   <button
                     key={opt.value}
+                    aria-pressed={active}
                     type="button"
                     onClick={() => {
                       setServiceType(opt.value);
-                      markEdited();
+
                     }}
                     className={`rounded-full px-3.5 py-2 text-xs font-semibold transition ${
                       active
@@ -391,10 +424,11 @@ export function StickyEnquiryForm({ mode, settings }: StickyEnquiryFormProps) {
                 return (
                   <button
                     key={area}
+                    aria-pressed={active}
                     type="button"
                     onClick={() => {
-                      setServiceArea(area);
-                      markEdited();
+                      setServiceArea(active ? '' : area);
+
                     }}
                     className={`rounded-full px-3 py-1.5 text-xs font-medium transition ${
                       active
@@ -420,10 +454,11 @@ export function StickyEnquiryForm({ mode, settings }: StickyEnquiryFormProps) {
                 return (
                   <button
                     key={t.value}
+                    aria-pressed={active}
                     type="button"
                     onClick={() => {
-                      setTimingPreference(t.value);
-                      markEdited();
+                      setTimingPreference(active ? '' : t.value);
+
                     }}
                     className={`rounded-xl px-3 py-2 text-left text-xs font-medium transition ${
                       active
@@ -453,14 +488,15 @@ export function StickyEnquiryForm({ mode, settings }: StickyEnquiryFormProps) {
                 value={contactName}
                 onChange={(e) => {
                   setContactName(e.target.value);
-                  markEdited();
+
                 }}
                 placeholder="e.g., Alex Chen"
+                aria-describedby={fieldErrors.contactName ? 'contactName-error' : undefined}
                 aria-invalid={Boolean(fieldErrors.contactName)}
                 className="mt-1 w-full rounded-xl border border-hairline bg-ivory/70 px-3.5 py-2.5 text-sm text-espresso placeholder:text-stone/70 focus:border-gold focus:bg-white focus:outline-none focus:ring-2 focus:ring-gold/20"
               />
               {fieldErrors.contactName && (
-                <p className="mt-1 text-xs text-red-700">{fieldErrors.contactName}</p>
+                <p id="contactName-error" className="mt-1 text-xs text-red-700">{fieldErrors.contactName}</p>
               )}
             </div>
 
@@ -477,14 +513,15 @@ export function StickyEnquiryForm({ mode, settings }: StickyEnquiryFormProps) {
                   value={contactPhone}
                   onChange={(e) => {
                     setContactPhone(e.target.value);
-                    markEdited();
+
                   }}
                   placeholder="780-555-0199"
-                  aria-invalid={Boolean(fieldErrors.contactPhone)}
+                  aria-describedby={fieldErrors.contactPhone ? 'contactPhone-error' : undefined}
+                aria-invalid={Boolean(fieldErrors.contactPhone)}
                   className="mt-1 w-full rounded-xl border border-hairline bg-ivory/70 px-3.5 py-2.5 text-sm text-espresso placeholder:text-stone/70 focus:border-gold focus:bg-white focus:outline-none focus:ring-2 focus:ring-gold/20"
                 />
                 {fieldErrors.contactPhone && (
-                  <p className="mt-1 text-xs text-red-700">{fieldErrors.contactPhone}</p>
+                  <p id="contactPhone-error" className="mt-1 text-xs text-red-700">{fieldErrors.contactPhone}</p>
                 )}
               </div>
 
@@ -500,19 +537,20 @@ export function StickyEnquiryForm({ mode, settings }: StickyEnquiryFormProps) {
                   value={contactEmail}
                   onChange={(e) => {
                     setContactEmail(e.target.value);
-                    markEdited();
+
                   }}
                   placeholder="you@example.ca"
-                  aria-invalid={Boolean(fieldErrors.contactEmail)}
+                  aria-describedby={fieldErrors.contactEmail ? 'contactEmail-error' : undefined}
+                aria-invalid={Boolean(fieldErrors.contactEmail)}
                   className="mt-1 w-full rounded-xl border border-hairline bg-ivory/70 px-3.5 py-2.5 text-sm text-espresso placeholder:text-stone/70 focus:border-gold focus:bg-white focus:outline-none focus:ring-2 focus:ring-gold/20"
                 />
                 {fieldErrors.contactEmail && (
-                  <p className="mt-1 text-xs text-red-700">{fieldErrors.contactEmail}</p>
+                  <p id="contactEmail-error" className="mt-1 text-xs text-red-700">{fieldErrors.contactEmail}</p>
                 )}
               </div>
             </div>
             <p className="text-[11px] text-stone">
-              Provide at least a phone number or an email address so we can reach you.
+              {!fieldErrors.contactPhone && !fieldErrors.contactEmail && 'Provide a phone number or email address so we can reach you.'}
             </p>
 
             <div>
@@ -526,18 +564,19 @@ export function StickyEnquiryForm({ mode, settings }: StickyEnquiryFormProps) {
                 value={message}
                 onChange={(e) => {
                   setMessage(e.target.value);
-                  markEdited();
+
                 }}
                 placeholder={
                   mode === 'document'
                     ? 'e.g., Statutory declaration + 2 exhibits, need evening visit in Windermere.'
                     : 'e.g., 14-person trades team in Edmonton preparing for Alberta COR certification.'
                 }
+                aria-describedby={fieldErrors.message ? 'message-error' : undefined}
                 aria-invalid={Boolean(fieldErrors.message)}
                 className="mt-1 w-full rounded-xl border border-hairline bg-ivory/70 px-3.5 py-2.5 text-sm text-espresso placeholder:text-stone/70 focus:border-gold focus:bg-white focus:outline-none focus:ring-2 focus:ring-gold/20"
               />
               {fieldErrors.message && (
-                <p className="mt-1 text-xs text-red-700">{fieldErrors.message}</p>
+                <p id="message-error" className="mt-1 text-xs text-red-700">{fieldErrors.message}</p>
               )}
               <p className="mt-1 text-[11px] text-stone">
                 Please do <strong>not</strong> include passport numbers, driver&apos;s licence IDs,
@@ -547,18 +586,33 @@ export function StickyEnquiryForm({ mode, settings }: StickyEnquiryFormProps) {
           </div>
 
           {/* Cloudflare Turnstile slot (active when NEXT_PUBLIC_TURNSTILE_SITE_KEY is configured) */}
+          {verificationError && <p role="alert" className="text-sm text-red-800">{verificationError} <button className="underline" type="button" onClick={() => setTokenAttempt(n => n + 1)}>Retry verification</button></p>}
           {siteKey && (
             <div>
               <div ref={turnstileRef} />
+              {widgetFailed && <div role="alert">Security verification is unavailable. <button type="button" className="underline" onClick={() => {
+                if (!window.turnstile) document.getElementById('cf-turnstile-script')?.remove();
+                setWidgetFailed(false);
+                setWidgetAttempt(n => n + 1);
+              }}>Retry verification</button> or use the contact options below.</div>}
               {fieldErrors.turnstileToken && (
                 <p className="mt-1 text-xs text-red-700">{fieldErrors.turnstileToken}</p>
               )}
             </div>
           )}
 
+          {bannerError && (
+            <div
+              role="alert"
+              className="flex items-start gap-2.5 rounded-xl border border-red-300 bg-red-50/90 p-3.5 text-xs text-red-900"
+            >
+              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-700" />
+              <span>{bannerError}</span>
+            </div>
+          )}
           <button
             type="submit"
-            disabled={submitting}
+            disabled={submitting || !serviceOptions.length}
             className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-espresso px-6 py-3.5 text-sm font-semibold text-ivory shadow-sm transition hover:bg-bark disabled:cursor-not-allowed disabled:opacity-60"
           >
             {submitting ? 'Sending Enquiry…' : 'Submit Enquiry Request'}
@@ -571,13 +625,13 @@ export function StickyEnquiryForm({ mode, settings }: StickyEnquiryFormProps) {
             <span>
               We collect your contact details solely to arrange your service enquiry under Alberta
               PIPA. Questions? Contact the Privacy Officer at {settings.contactEmail}.{' '}
-              <Link href="/privacy" className="font-semibold text-bark underline underline-offset-2">
-                Privacy Policy
+              <Link href="/privacy" target="_blank" rel="noopener" className="font-semibold text-bark underline underline-offset-2">
+                Privacy Policy (opens in a new tab)
               </Link>
               .
             </span>
           </p>
-        </form>
+        </fieldset></form>
       )}
 
       {/* Direct zero-API contact channels */}

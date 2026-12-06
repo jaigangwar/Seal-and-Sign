@@ -1,3 +1,4 @@
+import { sessionDigest } from '../utils/crypto.js';
 import type { Request, Response, NextFunction } from 'express';
 import { pool } from '../db/pool.js';
 import { sendError } from '../utils/errors.js';
@@ -32,7 +33,7 @@ export async function requireStaff(req: Request, res: Response, next: NextFuncti
        FROM staff_sessions s
        JOIN staff_users u ON u.id = s.staff_id
        WHERE s.id = $1 AND s.expires_at > NOW() AND u.is_active = TRUE`,
-      [token]
+      [sessionDigest(token)]
     );
 
     if (result.rowCount === 0) {

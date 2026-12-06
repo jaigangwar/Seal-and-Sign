@@ -12,7 +12,7 @@ export const metadata: Metadata = {
 const credentials = [
   ['Canadian Registered Safety Professional (CRSP)', 'Board of Canadian Registered Safety Professionals', 'March 2019'],
   ['National Construction Safety Officer (NCSO)', 'Alberta Construction Safety Association'],
-  ['CSS', 'BC Construction Safety Alliance', 'May 2015'],
+  ['Construction Safety Specialist (CSS)', 'BC Construction Safety Alliance', 'May 2015'],
   ['Certified Health and Safety Auditor', 'Energy Safety Canada', 'November 2019'],
   ['Incident Command System 100', 'Government of Alberta', 'July 2015'],
   ['COVID-19 coursework', 'World Health Organization', 'April 2020'],
@@ -34,7 +34,7 @@ export default async function AboutPage() {
   return (
     <>
       <Navbar settings={settings} />
-      <main className="mx-auto max-w-6xl px-4 py-10 sm:px-6 sm:py-16">
+      <main id="main-content" tabIndex={-1} className="mx-auto max-w-6xl px-4 py-10 sm:px-6 sm:py-16">
         <section className="grid overflow-hidden rounded-3xl border border-hairline bg-cream md:grid-cols-[3fr_2fr]">
           <div className="p-6 sm:p-10">
             <p className="text-sm font-semibold text-brass">About Us</p>

@@ -121,3 +121,13 @@ CREATE TABLE IF NOT EXISTS services (
   is_visible BOOLEAN NOT NULL DEFAULT TRUE,
   version INTEGER NOT NULL DEFAULT 1 CHECK (version >= 1)
 );
+
+CREATE TABLE IF NOT EXISTS request_limits (bucket TEXT PRIMARY KEY, hits TIMESTAMPTZ[] NOT NULL, expires_at TIMESTAMPTZ NOT NULL);
+CREATE INDEX IF NOT EXISTS idx_request_limits_expiry ON request_limits(expires_at);
+CREATE TABLE IF NOT EXISTS enquiry_form_tokens (
+  digest TEXT PRIMARY KEY,
+  expires_at TIMESTAMPTZ NOT NULL DEFAULT now() + interval '30 minutes'
+);
+CREATE INDEX IF NOT EXISTS idx_enquiry_form_tokens_expiry ON enquiry_form_tokens(expires_at);
+CREATE TABLE IF NOT EXISTS portal_schema (version INTEGER PRIMARY KEY);
+INSERT INTO portal_schema VALUES (3) ON CONFLICT DO NOTHING;

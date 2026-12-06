@@ -3,17 +3,19 @@ services:
     name: seal-and-sign-api
     runtime: node
     rootDir: backend
-    buildCommand: npm install && npm run build
-    startCommand: npm start
+    buildCommand: pnpm install --frozen-lockfile --prod=false && pnpm build
+    startCommand: pnpm db:migrate && pnpm db:seed && pnpm start
     healthCheckPath: /health
     envVars:
       - key: NODE_ENV
         value: production
+      - key: OWNER_PASSWORD
+        sync: false
+      - key: OWNER_EMAIL
+        sync: false
       - key: DATABASE_URL
         sync: false
       - key: DIRECT_URL
         sync: false
       - key: FRONTEND_ORIGIN
-        sync: false
-      - key: TURNSTILE_SECRET_KEY
         sync: false

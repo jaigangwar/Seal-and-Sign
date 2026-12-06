@@ -48,3 +48,13 @@ export const TIMING_LABELS: Record<string, string> = {
   weekend: 'Weekend Appointment',
   urgent_same_day: 'Urgent Same-Day',
 };
+
+export function edmontonAppointmentInstant(local: string): string | null {
+  const formatter = new Intl.DateTimeFormat('sv-SE', {
+    timeZone: 'America/Edmonton', year: 'numeric', month: '2-digit', day: '2-digit',
+    hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+  });
+  const candidates = ['-06:00', '-07:00'].map(offset => new Date(local + ':00' + offset))
+    .filter(date => Number.isFinite(date.getTime()) && formatter.format(date).replace(' ', 'T') === local);
+  return candidates.length === 1 ? candidates[0].toISOString() : null;
+}

@@ -70,7 +70,8 @@ export const createEnquirySchema = z
         .max(1500, 'Message must be 1500 characters or fewer.')
         .optional()
     ),
-    turnstileToken: z.string().optional(),
+    formToken: z.string().max(128).optional(),
+    turnstileToken: z.string().max(2048).optional(),
   })
   .superRefine((data, ctx) => {
     if (!data.contactEmail && !data.contactPhone) {
@@ -91,6 +92,13 @@ export const createEnquirySchema = z
 const ISO_OFFSET_REGEX =
   /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d{1,3})?)?(Z|[+-]\d{2}:\d{2})$/;
 
+export function validTimestamp(value: string) {
+  if (!/^\d{4}-\d{2}-\d{2}T(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d{1,6})?)?(?:Z|[+-](?:0\d|1[0-3]):[0-5]\d|[+-]14:00)$/.test(value)) return false;
+  const day = value.slice(0, 10);
+  const parsed = new Date(day + 'T00:00:00Z');
+  return !day.startsWith('0000') && Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === day;
+}
+
 export const patchEnquirySchema = z
   .object({
     version: z.number().int().min(1),
@@ -98,6 +106,7 @@ export const patchEnquirySchema = z
     scheduledAt: z
       .string()
       .regex(ISO_OFFSET_REGEX, 'scheduledAt must be an ISO 8601 date-time with an explicit timezone offset.')
+      .refine(validTimestamp, 'Enter a real calendar date and valid time offset.')
       .optional(),
     meetingLocation: z.string().trim().min(1).max(250).optional(),
     agreedFeeCadCents: z.number().int().min(0).max(100_000_000).optional(),
@@ -147,7 +156,7 @@ export const patchSiteSettingsSchema = z.object({
   version: z.number().int().min(1),
   businessName: z.string().trim().min(2).max(100).optional(),
   tagline: z.string().trim().max(160).nullable().optional(),
-  contactPhone: z.string().trim().min(7).max(25).optional(),
+  contactPhone: z.string().trim().max(25).regex(/^\+?[\d().\s-]+$/).refine(v => countDigits(v) >= 10 && countDigits(v) <= 15, 'Enter a phone number with 10 to 15 digits.').optional(),
   contactEmail: z.string().trim().email().max(254).optional(),
   serviceAreaText: z.string().trim().max(160).nullable().optional(),
   businessHours: z.record(z.string(), z.string()).nullable().optional(),

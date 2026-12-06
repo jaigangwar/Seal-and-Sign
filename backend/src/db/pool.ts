@@ -1,25 +1,8 @@
 import pg from 'pg';
-import dotenv from 'dotenv';
-import dns from 'dns';
+import { databaseConfig } from './config.js';
 
-dotenv.config();
-
-// Use Google DNS for resolution
-dns.setServers(['8.8.8.8', '8.8.4.4']);
-
-const { Pool } = pg;
-
-const connectionString = process.env.DATABASE_URL;
-
-if (!connectionString) {
-  console.warn('[db] WARNING: DATABASE_URL is not set. Configure backend/.env with your Neon connection string.');
-}
-
-export const pool = new Pool({
-  connectionString,
-  ssl: connectionString && !connectionString.includes('localhost')
-    ? { rejectUnauthorized: false }
-    : undefined,
+export const pool = new pg.Pool({
+  ...databaseConfig(),
   max: 10,
   idleTimeoutMillis: 30000,
   connectionTimeoutMillis: 10000,
@@ -32,7 +15,8 @@ pool.on('error', (err) => {
 export async function verifyDbConnection(): Promise<boolean> {
   const client = await pool.connect();
   try {
-    await client.query('SELECT 1');
+    const result = await client.query('SELECT 1 FROM site_settings, portal_schema WHERE site_settings.id = 1 AND portal_schema.version = 3');
+    if (!result.rowCount) throw new Error('Database initialization incomplete');
     return true;
   } finally {
     client.release();

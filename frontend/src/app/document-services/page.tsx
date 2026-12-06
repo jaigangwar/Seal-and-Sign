@@ -1,9 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import {
-  CheckCircle2,
   FileText,
-  Printer,
   Scale,
   ClipboardCheck,
   MapPin,
@@ -12,7 +10,7 @@ import {
   AlertCircle,
 } from 'lucide-react';
 import { fetchServices, fetchSiteSettings } from '@/lib/api';
-import { DOCUMENT_CARDS, IMAGES } from '@/lib/defaults';
+import { IMAGES } from '@/lib/defaults';
 import { formatCadFromCents } from '@/lib/format';
 import { Navbar } from '@/components/Navbar';
 import { Footer } from '@/components/Footer';
@@ -29,17 +27,13 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function DocumentServicesPage() {
   const [settings, services] = await Promise.all([fetchSiteSettings(), fetchServices()]);
   const oathService = services.find((s) => s.serviceType === 'oath');
-  const printingService = services.find((s) => s.serviceType === 'printing');
-  const combinedService = services.find((s) => s.serviceType === 'printing_and_oath');
-
-  const oathPrice = formatCadFromCents(oathService?.startingPriceCadCents ?? 2500);
-  const printingPrice = formatCadFromCents(printingService?.startingPriceCadCents);
-
+  const documentServices = services.filter(s => ['oath', 'printing', 'printing_and_oath', 'oath_and_hse'].includes(s.serviceType));
+  const oathPrice = formatCadFromCents(oathService?.startingPriceCadCents);
   return (
     <>
       <Navbar settings={settings} />
 
-      <main className="mx-auto max-w-7xl px-4 pt-8 sm:px-6 sm:pt-12">
+      <main id="main-content" tabIndex={-1} className="mx-auto max-w-7xl px-4 pt-8 sm:px-6 sm:pt-12">
         {/* Breadcrumb */}
         <nav aria-label="Breadcrumb" className="flex items-center gap-2 text-xs text-stone">
           <Link href="/" className="hover:text-espresso">
@@ -91,32 +85,12 @@ export default async function DocumentServicesPage() {
                 </p>
 
                 {/* 3 Service Sub-Pillars */}
-                <div className="mt-6 grid gap-3 sm:grid-cols-3">
-                  <div className="rounded-2xl border border-hairline bg-ivory p-4">
+                <div className="mt-6 grid gap-3 sm:grid-cols-2">
+                  {documentServices.map(service => <article key={service.serviceType} id={service.serviceType} className="scroll-mt-24 rounded-2xl border border-hairline bg-ivory p-4">
                     <FileText className="h-5 w-5 text-brass" />
-                    <h2 className="mt-2.5 text-sm font-bold text-espresso">Oath Commissioning</h2>
-                    <p className="mt-1 text-xs text-taupe">
-                      {oathPrice ? `Starting from ${oathPrice}` : 'Fee confirmed on enquiry'}
-                    </p>
-                  </div>
-                  <div id="printing" className="rounded-2xl border border-hairline bg-ivory p-4">
-                    <Printer className="h-5 w-5 text-brass" />
-                    <h2 className="mt-2.5 text-sm font-bold text-espresso">Document Printing</h2>
-                    <p className="mt-1 text-xs text-taupe">
-                      {printingPrice ? `From ${printingPrice}` : 'Quoted on enquiry'}
-                    </p>
-                  </div>
-                  <div className="rounded-2xl border border-hairline bg-ivory p-4">
-                    <CheckCircle2 className="h-5 w-5 text-brass" />
-                    <h2 className="mt-2.5 text-sm font-bold text-espresso">
-                      Printing + Commissioning
-                    </h2>
-                    <p className="mt-1 text-xs text-taupe">
-                      {combinedService?.startingPriceCadCents
-                        ? `From ${formatCadFromCents(combinedService.startingPriceCadCents)}`
-                        : 'One convenient visit'}
-                    </p>
-                  </div>
+                    <h2 className="mt-2.5 text-sm font-bold">{service.displayName}</h2>
+                    <p className="mt-1 text-xs text-taupe">{service.startingPriceCadCents === null ? 'Quoted on enquiry' : 'From ' + formatCadFromCents(service.startingPriceCadCents)}</p>
+                  </article>)}
                 </div>
               </div>
             </section>
@@ -139,22 +113,11 @@ export default async function DocumentServicesPage() {
               </p>
 
               <div className="mt-6 grid gap-4 sm:grid-cols-2">
-                {DOCUMENT_CARDS.map((card) => (
-                  <article
-                    key={card.title}
-                    className="editorial-card flex flex-col justify-between rounded-2xl p-5"
-                  >
-                    <div>
-                      <span className="inline-block rounded-full border border-gold/30 bg-ivory px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-brass">
-                        {card.badge}
-                      </span>
-                      <h3 className="mt-2.5 font-serif text-lg font-bold text-espresso">
-                        {card.title}
-                      </h3>
-                      <p className="mt-2 text-xs leading-relaxed text-taupe">{card.detail}</p>
-                    </div>
-                  </article>
-                ))}
+                {documentServices.filter(service => service.documentExamples).map(service => (
+                  <article key={service.serviceType} className="editorial-card rounded-2xl p-5">
+                    <h3 className="font-serif text-lg font-bold">{service.displayName}</h3>
+                    <p className="mt-2 text-sm text-taupe">{service.documentExamples}</p>
+                  </article>))}
               </div>
             </section>
 
@@ -309,8 +272,8 @@ export default async function DocumentServicesPage() {
           </div>
 
           {/* RIGHT STICKY / STATIC ENQUIRY FORM COLUMN */}
-          <div className="min-w-0 lg:sticky lg:top-28">
-            <StickyEnquiryForm mode="document" settings={settings} />
+          <div className="min-w-0 ">
+            <StickyEnquiryForm services={services} mode="document" settings={settings} />
           </div>
         </div>
       </main>

@@ -3,23 +3,18 @@ const reviews = [
   { name: 'Shyana Dhall', age: '6 days ago', quote: 'Excellent customer service! Prashant is very friendly and helpful. Highly recommend!' },
   { name: 'A L (Local Guide)', age: '5 weeks ago', quote: 'So quick and he came to our house! Prashant was able to get our affidavit completed within an hour of me messaging him.' },
   { name: 'David Koch', age: '6 weeks ago', quote: "Needed help on Saturday to witness signing of mom's will, came to our place in 15 minutes after phone call. Professional job for great price." },
-  { name: 'Manjot Brar (Local Guide)', age: '11 weeks ago', quote: 'Amazing notary services. I got both a declaration and an affidavit done quickly and professionally. Pricing was very reasonable.' },
   { name: 'Anh Pham', age: '31 weeks ago', quote: 'Prashant is very professional, efficient, and very accommodating. He agreed to meet up with me at 6:30am on short notice. Highly recommended!' },
 ];
 
-export function ClientReviews() {
+export function ClientReviews({googleUrl}: {googleUrl: string | null}) {
   return (
     <section id="reviews" aria-labelledby="reviews-title" className="mx-auto max-w-7xl scroll-mt-24 px-4 py-12 sm:px-6 sm:py-16">
       <div className="flex flex-wrap items-end justify-between gap-5">
         <div>
           <h2 id="reviews-title" className="font-serif text-3xl font-bold sm:text-4xl">What Clients Are Saying</h2>
-          <p className="mt-3 max-w-xl text-taupe">65+ five-star reviews on Google. Trusted across Edmonton and surrounding communities.</p>
+
         </div>
-        <p className="text-sm text-bark">
-          <strong className="mr-2 font-serif text-3xl">5.0</strong>
-          <span aria-label="5 out of 5 stars" className="tracking-widest text-brass">★★★★★</span>
-          <span className="mt-1 block">Based on 65+ Google Reviews</span>
-        </p>
+        {googleUrl && <a className="text-sm font-semibold underline" href={googleUrl}>Read reviews on Google</a>}
       </div>
       <div className="mt-6 grid gap-4 md:grid-cols-2 xl:grid-cols-3">
         {reviews.map(({ name, age, quote }) => (

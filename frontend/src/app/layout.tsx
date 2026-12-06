@@ -20,7 +20,8 @@ const jakarta = Plus_Jakarta_Sans({
 });
 
 export async function generateMetadata(): Promise<Metadata> {
-  const settings = await fetchSiteSettings();
+  const settings = await fetchSiteSettings().catch(() => null);
+  if (!settings) return { title: "Seal & Sign" };
   const title =
     settings.seo.metaTitle ||
     `${settings.businessName} | Commissioner for Oaths & HSE Consulting Edmonton`;
@@ -55,12 +56,12 @@ export default async function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  const settings = await fetchSiteSettings();
+  const settings = await fetchSiteSettings().catch(() => null);
 
   return (
     <html lang="en-CA" className={`${playfair.variable} ${jakarta.variable}`}>
       <body className="min-h-screen font-sans text-espresso antialiased">
-        <JsonLd settings={settings} />
+        {settings && <JsonLd settings={settings} />}
         {children}
       </body>
     </html>

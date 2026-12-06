@@ -30,7 +30,7 @@ export function Navbar({ settings }: NavbarProps) {
 
   return (
     <header className="sticky top-0 z-40 border-b border-hairline/90 bg-ivory/95 backdrop-blur-md">
-      {/* Main navigation bar */}
+      <a href="#main-content" className="sr-only focus:not-sr-only focus:absolute focus:z-50 focus:bg-cream focus:p-3">Skip to main content</a>
       <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-3.5 sm:px-6">
         <Link href="/" className="group flex items-center gap-3">
           <div className="relative h-11 w-11 shrink-0 overflow-hidden rounded-xl border border-gold/40 bg-espresso shadow-sm">
@@ -79,13 +79,13 @@ export function Navbar({ settings }: NavbarProps) {
 
         {/* Desktop right actions */}
         <div className="ml-auto hidden items-center sm:flex lg:ml-0">
-          <Link
+          <a
             href={ctaHref}
             className="inline-flex items-center gap-2 rounded-full bg-espresso px-5 py-2.5 text-sm font-semibold text-ivory shadow-sm transition hover:bg-bark"
           >
             Request an appointment
             <ArrowRight className="h-4 w-4" />
-          </Link>
+          </a>
         </div>
 
         {/* Mobile menu trigger */}
@@ -117,14 +117,14 @@ export function Navbar({ settings }: NavbarProps) {
             ))}
           </nav>
           <div className="mt-4 flex flex-col gap-2.5 border-t border-hairline pt-4">
-            <Link
+            <a
               href={ctaHref}
               onClick={() => setMobileOpen(false)}
               className="inline-flex items-center justify-center gap-2 rounded-full bg-espresso px-4 py-2.5 text-sm font-semibold text-ivory"
             >
               Arrange Appointment
               <ArrowRight className="h-4 w-4" />
-            </Link>
+            </a>
           </div>
         </div>
       )}

@@ -16,7 +16,7 @@ export default async function PrivacyPage() {
   return (
     <>
       <Navbar settings={settings} />
-      <main className="mx-auto max-w-3xl px-4 py-12 sm:px-6">
+      <main id="main-content" tabIndex={-1} className="mx-auto max-w-3xl px-4 py-12 sm:px-6">
         <div className="editorial-card rounded-3xl p-8 sm:p-10">
           <span className="text-[11px] font-semibold uppercase tracking-[0.18em] text-brass">
             Alberta PIPA Compliance
@@ -38,8 +38,7 @@ export default async function PrivacyPage() {
                 When you submit an online enquiry, we collect only the details reasonably needed to
                 respond and arrange your appointment: your name, phone number and/or email address,
                 service selection, general area in Greater Edmonton, preferred timeframe, and an
-                optional brief note. We do <strong>not</strong> ask for or store government ID
-                numbers, passport numbers, or copies of your documents online.
+                optional brief note. Staff receive and store the note as entered. Please leave out ID numbers and confidential document details. If you included sensitive information by mistake, contact the privacy officer listed below.
               </p>
             </section>
 

@@ -41,6 +41,7 @@ export function FaqAccordion({ settings }: FaqAccordionProps) {
               <Phone className="h-3.5 w-3.5 text-gold" />
               Call {settings.contactPhone}
             </a>
+            <a className="ml-3 text-sm underline" href={`sms:${cleanPhoneHref(settings.contactPhone)}`}>Text us</a>
           </div>
         </div>
 
@@ -73,7 +74,7 @@ export function FaqAccordion({ settings }: FaqAccordionProps) {
                 </h3>
                 {isOpen && (
                   <div id={panelId} className="px-6 pb-6 text-sm leading-relaxed text-taupe">
-                    {item.a}
+                    {item.a.replace('{phone}', settings.contactPhone).replace('{email}', settings.contactEmail)}
                   </div>
                 )}
               </div>

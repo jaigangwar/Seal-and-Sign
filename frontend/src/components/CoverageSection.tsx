@@ -19,7 +19,7 @@ export function CoverageSection({ oathStartingPriceCents }: CoverageSectionProps
         <div className="grid items-center gap-10 lg:grid-cols-12">
           {/* Left editorial copy */}
           <div className="lg:col-span-5">
-            <span className="inline-flex items-center gap-2 rounded-full border border-ivory/15 bg-ivory/10 px-3.5 py-1.5 text-[11px] font-semibold uppercase tracking-[0.16em] text-gold">
+            <span className="inline-flex items-center gap-2 rounded-full border border-ivory/15 bg-ivory/10 px-3.5 py-1.5 text-[11px] font-semibold uppercase tracking-[0.16em] text-sand">
               <span className="h-1.5 w-1.5 rounded-full bg-gold" />
               Direct Mobility Service
             </span>
@@ -71,6 +71,7 @@ export function CoverageSection({ oathStartingPriceCents }: CoverageSectionProps
                   <button
                     key={area.name}
                     type="button"
+                    aria-pressed={isActive}
                     onClick={() => setSelected(area.name)}
                     className={`flex items-center gap-4 rounded-2xl border p-4 text-left transition ${
                       isWide ? 'sm:col-span-2' : ''

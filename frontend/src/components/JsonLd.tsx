@@ -23,7 +23,6 @@ export function JsonLd({ settings }: JsonLdProps) {
     url: siteUrl,
     telephone: settings.contactPhone,
     email: settings.contactEmail,
-    priceRange: 'CAD $25+',
     address: {
       '@type': 'PostalAddress',
       addressLocality: 'Edmonton',
@@ -43,7 +42,7 @@ export function JsonLd({ settings }: JsonLdProps) {
   return (
     <script
       type="application/ld+json"
-      dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData) }}
+      dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData).replace(/</g, '\\u003c') }}
     />
   );
 }

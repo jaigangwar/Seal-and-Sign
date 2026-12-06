@@ -1,10 +1,7 @@
 export async function verifyTurnstileToken(token: string | undefined, remoteIp?: string): Promise<boolean> {
   const secret = process.env.TURNSTILE_SECRET_KEY?.trim();
 
-  // If not configured (e.g. local development), allow through cleanly
-  if (!secret) {
-    return true;
-  }
+  if (!secret) return false;
 
   if (!token || token.trim().length === 0) {
     return false;
@@ -18,6 +15,7 @@ export async function verifyTurnstileToken(token: string | undefined, remoteIp?:
 
     const response = await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify', {
       method: 'POST',
+      signal: AbortSignal.timeout(7000),
       body: formData,
       headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
     });

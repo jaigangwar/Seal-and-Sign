@@ -276,7 +276,8 @@ contentRouter.delete('/profile/:section/:entryId', requireStaff, requireOwner, a
 
 // ---------- SERVICES ----------
 
-contentRouter.get('/services', async (req, res) => {
+contentRouter.get('/services', (req, res, next) => req.query.includeHidden === 'true'
+  ? requireStaff(req, res, () => requireOwner(req, res, next)) : next(), async (req, res) => {
   const includeHidden = req.query.includeHidden === 'true';
   try {
     const query = includeHidden

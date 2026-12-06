@@ -12,14 +12,16 @@ import { FaqAccordion } from '@/components/FaqAccordion';
 export default async function HomePage() {
   const [settings, services] = await Promise.all([fetchSiteSettings(), fetchServices()]);
   const oathService = services.find((s) => s.serviceType === 'oath');
-  const oathStartingPrice = formatCadFromCents(oathService?.startingPriceCadCents ?? 2500);
+  const oathStartingPrice = formatCadFromCents(oathService?.startingPriceCadCents ?? null);
+  const documentService = oathService ?? services.find(s => s.serviceType !== 'hse');
+  const hseService = services.find(s => s.serviceType === 'hse') ?? services.find(s => s.serviceType === 'oath_and_hse');
   const phoneDigits = cleanPhoneHref(settings.contactPhone);
 
   return (
     <>
       <Navbar settings={settings} />
 
-      <main>
+      <main id="main-content" tabIndex={-1}>
         {/* HERO + TWO PROMINENT HIGH-RES SERVICE ENTRY PANELS RIGHT BELOW NAVBAR */}
         <section className="mx-auto max-w-7xl px-4 pb-8 pt-10 sm:px-6 sm:pt-14">
           <div>
@@ -38,15 +40,15 @@ export default async function HomePage() {
           </div>
           <div className="mt-5 grid gap-5 sm:mt-8 md:grid-cols-2">
             {[
-              { href: '/document-services', title: 'Oath & document services', audience: 'Individuals & families',
-                image: IMAGES.documentHero, price: oathStartingPrice ? 'From ' + oathStartingPrice : 'By arrangement',
-                detail: 'Get affidavits, statutory declarations and travel consent letters commissioned. Arrange printing and a mobile visit at a time that suits you.',
+              { href: '/document-services', service: documentService, title: documentService?.displayName, audience: 'Individuals & families',
+                image: IMAGES.documentHero, price: formatCadFromCents(documentService?.startingPriceCadCents) || 'Quoted on enquiry',
+                detail: documentService?.description,
                 action: 'Explore document services' },
-              { href: '/hse-consulting', title: 'Workplace HSE consulting', audience: 'Employers & contractors',
-                image: IMAGES.hseHero, price: 'Quoted on enquiry',
-                detail: 'Build a safety program, prepare for COR or SECOR certification, and get hands-on support with inspections, WCB claims and return-to-work planning.',
+              { href: '/hse-consulting', service: hseService, title: hseService?.displayName, audience: 'Employers & contractors',
+                image: IMAGES.hseHero, price: formatCadFromCents(hseService?.startingPriceCadCents) || 'Quoted on enquiry',
+                detail: hseService?.description,
                 action: 'Explore HSE consulting' },
-            ].map((practice) => (
+            ].filter(practice => practice.service).map((practice) => (
               <Link key={practice.href} href={practice.href} className="group flex min-w-0 flex-col overflow-hidden rounded-3xl border border-hairline bg-cream shadow-editorial transition hover:border-gold focus-visible:outline-2 focus-visible:outline-brass">
                 <div className="relative aspect-[2/1] overflow-hidden bg-espresso">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -136,8 +138,8 @@ export default async function HomePage() {
         </section>
 
         {/* GREATER EDMONTON DARK ESPRESSO COVERAGE SECTION */}
-        <CoverageSection oathStartingPriceCents={oathService?.startingPriceCadCents ?? 2500} />
-        <ClientReviews />
+        <CoverageSection oathStartingPriceCents={oathService?.startingPriceCadCents ?? null} />
+        <ClientReviews googleUrl={settings.socialLinks.google} />
 
         {/* GUIDANCE & BOUNDARIES FAQ ACCORDION */}
         <FaqAccordion settings={settings} />

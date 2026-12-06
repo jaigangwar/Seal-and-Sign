@@ -25,12 +25,12 @@ export default function AdminLoginPage() {
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        setError(data.message || 'Invalid email or password.');
+        setError(res.status === 401 ? 'Invalid email or password.' : res.status === 429 ? 'Too many attempts. Please wait before signing in again.' : 'Sign-in is temporarily unavailable. Please try again.');
         return;
       }
       router.replace('/admin');
     } catch {
-      setError('Cannot reach the backend API. Confirm NEXT_PUBLIC_API_URL is running.');
+      setError('Unable to reach the sign-in service. Please try again.');
     } finally {
       setLoading(false);
     }
@@ -53,7 +53,7 @@ export default function AdminLoginPage() {
         </div>
 
         {error && (
-          <div className="mt-5 rounded-xl border border-red-300 bg-red-50 p-3 text-xs text-red-900">
+          <div role="alert" className="mt-5 rounded-xl border border-red-300 bg-red-50 p-3 text-xs text-red-900">
             {error}
           </div>
         )}
