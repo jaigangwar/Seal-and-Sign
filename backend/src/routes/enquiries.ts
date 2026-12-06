@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { pool } from '../db/pool.js';
-import { requireStaff } from '../middleware/auth.js';
+import { requireOwner, requireStaff } from '../middleware/auth.js';
 import { generateSessionToken, sessionDigest, hashRequestPayload } from '../utils/crypto.js';
 import { sendError, zodToFieldErrors } from '../utils/errors.js';
 import { createRateLimiter } from '../utils/rateLimit.js';
@@ -339,5 +339,23 @@ enquiriesRouter.patch('/:enquiryId', requireStaff, async (req, res) => {
     return sendError(res, 500, 'internal_error');
   } finally {
     client?.release();
+  }
+});
+
+enquiriesRouter.delete('/:enquiryId', requireStaff, requireOwner, async (req, res) => {
+  const enquiryId = Array.isArray(req.params.enquiryId) ? req.params.enquiryId[0] : req.params.enquiryId;
+  if (!UUID_REGEX.test(enquiryId)) {
+    return sendError(res, 404, 'not_found');
+  }
+
+  try {
+    const deleted = await pool.query('DELETE FROM enquiries WHERE id = $1', [enquiryId]);
+    if (deleted.rowCount === 0) {
+      return sendError(res, 404, 'not_found');
+    }
+    return res.status(204).send();
+  } catch (err) {
+    console.error('[enquiries] Delete failed:', err);
+    return sendError(res, 500, 'internal_error');
   }
 });

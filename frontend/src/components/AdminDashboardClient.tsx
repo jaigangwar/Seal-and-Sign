@@ -100,12 +100,14 @@ export function AdminDashboardClient() {
   const [selectedDetail, setSelectedDetail] = useState<EnquiryDetail | null>(null);
   const [detailError, setDetailError] = useState<string | null>(null);
   const [detailMessage, setDetailMessage] = useState<string | null>(null);
+  const [listMessage, setListMessage] = useState('');
 
   // Confirm appointment inputs
   const [confirmDateTime, setConfirmDateTime] = useState('');
   const [confirmLocation, setConfirmLocation] = useState('');
   const [confirmFeeDollars, setConfirmFeeDollars] = useState('');
   const [updatingStatus, setUpdatingStatus] = useState(false);
+  const [deletingEnquiry, setDeletingEnquiry] = useState(false);
 
   // Owner content & services state
   const [settings, setSettings] = useState<SiteSettings | null>(null);
@@ -125,6 +127,7 @@ export function AdminDashboardClient() {
       listRequest.current = controller;
       setLoadingList(true);
       setListError('');
+      setListMessage('');
       try {
         const params = new URLSearchParams();
         if (statusFilter) params.set('status', statusFilter);
@@ -286,6 +289,50 @@ export function AdminDashboardClient() {
     } catch { setDetailError('Unable to update this enquiry. Reload its details before retrying.'); }
     finally {
       setUpdatingStatus(false);
+    }
+  }
+
+  async function deleteEnquiry() {
+    if (!selectedDetail || staff?.role !== 'owner') return;
+    const enquiry = selectedDetail;
+    if (!window.confirm(`Permanently delete ${enquiry.contactName}'s enquiry and contact details? This cannot be undone.`)) return;
+
+    setDeletingEnquiry(true);
+    setDetailError(null);
+    try {
+      const res = await fetch(`${API_BASE}/api/v1/enquiries/${enquiry.enquiryId}`, {
+        method: 'DELETE',
+        credentials: 'include',
+      });
+      if (res.status === 401) {
+        router.replace('/admin/login');
+        return;
+      }
+      if (res.status === 403) {
+        setDetailError('Only owners can permanently delete enquiries.');
+        return;
+      }
+      if (res.status === 404) {
+        setDetailError('This enquiry no longer exists. Refresh the list and try again.');
+        return;
+      }
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        setDetailError(data.message || 'Could not delete this enquiry. Try again.');
+        return;
+      }
+
+      if (currentId.current === enquiry.enquiryId) {
+        detailRequest.current?.abort();
+        currentId.current = '';
+        setSelectedDetail(null);
+      }
+      await loadEnquiries();
+      setListMessage(`Enquiry for ${enquiry.contactName} was permanently deleted.`);
+    } catch {
+      setDetailError('Connection failed. The enquiry may still exist; refresh the list before retrying.');
+    } finally {
+      setDeletingEnquiry(false);
     }
   }
 
@@ -529,7 +576,7 @@ export function AdminDashboardClient() {
                       key={st || 'all'}
                       type="button"
                       aria-pressed={statusFilter === st}
-                      disabled={updatingStatus}
+                      disabled={updatingStatus || deletingEnquiry}
                       onClick={() => {
                         if (statusFilter === st) return;
                         listRequest.current?.abort();
@@ -553,6 +600,7 @@ export function AdminDashboardClient() {
                   {loadingList && enquiries.length === 0 && (
                     <p className="py-8 text-center text-sm text-stone">Loading enquiries…</p>
                   )}
+                  {listMessage && <p role="status" className="py-2 text-sm text-emerald-800">{listMessage}</p>}
                   {listError && <p role="alert" className="py-3 text-red-800">{listError}</p>}
                   {!listError && !loadingList && enquiries.length === 0 && (
                     <p className="py-8 text-center text-sm text-stone">
@@ -565,7 +613,7 @@ export function AdminDashboardClient() {
                       <button
                         key={item.enquiryId}
                         type="button"
-                        disabled={updatingStatus} onClick={() => openEnquiry(item.enquiryId)}
+                        disabled={updatingStatus || deletingEnquiry} onClick={() => openEnquiry(item.enquiryId)}
                         className={`block w-full px-3 py-3.5 text-left transition ${
                           isSelected ? 'rounded-xl bg-linen' : 'hover:bg-ivory'
                         }`}
@@ -597,7 +645,7 @@ export function AdminDashboardClient() {
                 {nextCursor && (
                   <button
                     type="button"
-                    disabled={loadingList}
+                    disabled={loadingList || deletingEnquiry}
                     onClick={() => loadEnquiries(nextCursor, true)}
                     className="mt-4 w-full rounded-full border border-hairline bg-ivory py-2 text-xs font-semibold text-espresso hover:border-gold"
                   >
@@ -633,14 +681,28 @@ export function AdminDashboardClient() {
                         Ref: {selectedDetail.enquiryId}
                       </p>
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => openEnquiry(selectedDetail.enquiryId)}
-                      className="inline-flex items-center gap-1.5 rounded-full border border-hairline bg-ivory px-3 py-1.5 text-xs font-semibold text-espresso hover:border-gold"
-                    >
-                      <RefreshCw className="h-3.5 w-3.5" />
-                      Reload
-                    </button>
+                    <div className="flex flex-wrap gap-2">
+                      <button
+                        type="button"
+                        disabled={deletingEnquiry}
+                        onClick={() => openEnquiry(selectedDetail.enquiryId)}
+                        className="inline-flex items-center gap-1.5 rounded-full border border-hairline bg-ivory px-3 py-1.5 text-xs font-semibold text-espresso hover:border-gold disabled:opacity-50"
+                      >
+                        <RefreshCw className="h-3.5 w-3.5" />
+                        Reload
+                      </button>
+                      {staff?.role === 'owner' && (
+                        <button
+                          type="button"
+                          disabled={updatingStatus || deletingEnquiry}
+                          onClick={deleteEnquiry}
+                          className="inline-flex items-center gap-1.5 rounded-full border border-red-300 bg-red-50 px-3 py-1.5 text-xs font-semibold text-red-800 hover:border-red-500 disabled:opacity-50"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                          {deletingEnquiry ? 'Deleting…' : 'Delete enquiry'}
+                        </button>
+                      )}
+                    </div>
                   </div>
 
                   {detailError && (
@@ -749,7 +811,7 @@ export function AdminDashboardClient() {
                     <div className="mt-6 flex flex-wrap gap-3 border-t border-hairline pt-5">
                       <button
                         type="button"
-                        disabled={updatingStatus}
+                        disabled={updatingStatus || deletingEnquiry}
                         onClick={() => transitionEnquiry('contacted')}
                         className="rounded-full bg-espresso px-5 py-2.5 text-xs font-semibold text-ivory hover:bg-bark disabled:opacity-50"
                       >
@@ -757,7 +819,7 @@ export function AdminDashboardClient() {
                       </button>
                       <button
                         type="button"
-                        disabled={updatingStatus}
+                        disabled={updatingStatus || deletingEnquiry}
                         onClick={() => transitionEnquiry('closed')}
                         className="rounded-full border border-hairline bg-ivory px-5 py-2.5 text-xs font-semibold text-taupe hover:border-red-300 hover:text-red-800 disabled:opacity-50"
                       >
@@ -813,7 +875,7 @@ export function AdminDashboardClient() {
                       <div className="flex flex-wrap gap-3">
                         <button
                           type="button"
-                          disabled={updatingStatus}
+                          disabled={updatingStatus || deletingEnquiry}
                           onClick={() => transitionEnquiry('confirmed')}
                           className="rounded-full bg-espresso px-5 py-2.5 text-xs font-semibold text-ivory hover:bg-bark disabled:opacity-50"
                         >
@@ -821,7 +883,7 @@ export function AdminDashboardClient() {
                         </button>
                         <button
                           type="button"
-                          disabled={updatingStatus}
+                          disabled={updatingStatus || deletingEnquiry}
                           onClick={() => transitionEnquiry('closed')}
                           className="rounded-full border border-hairline bg-ivory px-5 py-2.5 text-xs font-semibold text-taupe hover:border-red-300 hover:text-red-800 disabled:opacity-50"
                         >
