@@ -20,19 +20,6 @@ import {
   generateUuid,
 } from '@/lib/format';
 
-declare global {
-  interface Window {
-    turnstile?: {
-      render: (
-        el: HTMLElement,
-        opts: { sitekey: string; size: 'compact' | 'flexible'; callback: (token: string) => void; 'expired-callback'?: () => void; 'error-callback'?: () => void }
-      ) => string;
-      reset: (widgetId?: string) => void;
-      remove: (widgetId: string) => void;
-    };
-  }
-}
-
 interface StickyEnquiryFormProps {
   mode: 'document' | 'hse';
   settings: SiteSettings;
@@ -73,25 +60,29 @@ export function StickyEnquiryForm({ mode, settings, services }: StickyEnquiryFor
   const [contactPhone, setContactPhone] = useState('');
   const [contactEmail, setContactEmail] = useState('');
   const [message, setMessage] = useState('');
-  const [turnstileToken, setTurnstileToken] = useState<string>('');
-
   const [submitting, setSubmitting] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [bannerError, setBannerError] = useState<string | null>(null);
   const [receipt, setReceipt] = useState<EnquiryReceipt | null>(null);
+  const bannerErrorRef = useRef<HTMLDivElement | null>(null);
 
   // Preserve Idempotency-Key across retries of the exact same payload; regenerate when edited or reset
   const idempotencyKeyRef = useRef<string>(generateUuid());
-  const turnstileRef = useRef<HTMLDivElement | null>(null);
-  const widgetIdRef = useRef<string | null>(null);
-
   const submittedPayload = useRef('');
-  const [widgetAttempt, setWidgetAttempt] = useState(0);
-  const [widgetFailed, setWidgetFailed] = useState(false);
-  const [siteKey, setSiteKey] = useState('');
   const [formToken, setFormToken] = useState('');
   const [verificationError, setVerificationError] = useState('');
   const [tokenAttempt, setTokenAttempt] = useState(0);
+  useEffect(() => {
+    const focusFormForHash = () => {
+      if (window.location.hash === '#enquiry-form') {
+        window.requestAnimationFrame(() => document.getElementById('enquiry-form')?.focus());
+      }
+    };
+    focusFormForHash();
+    window.addEventListener('hashchange', focusFormForHash);
+    return () => window.removeEventListener('hashchange', focusFormForHash);
+  }, []);
+
   useEffect(() => {
     if (receipt) return;
     const controller = new AbortController();
@@ -102,55 +93,15 @@ export function StickyEnquiryForm({ mode, settings, services }: StickyEnquiryFor
       if (res.status === 429) throw new Error('Please retry verification in ' + Math.max(1, Math.ceil(Number(res.headers.get('Retry-After') || 900) / 60)) + ' minute(s).');
       if (!res.ok) throw new Error();
       const data = await res.json();
-      if (!data.siteKey && !data.formToken) throw new Error();
+      if (!data.formToken) throw new Error();
       if (controller.signal.aborted) return;
-      setSiteKey(data.siteKey || '');
-      setFormToken(data.formToken || '');
+      setFormToken(data.formToken);
     }
     loadToken().catch(err => {
       if (!controller.signal.aborted) setVerificationError(err.message?.startsWith('Please retry') ? err.message : 'Unable to verify this form. Retry or contact us directly.');
     });
     return () => controller.abort();
   }, [receipt, tokenAttempt]);
-
-  useEffect(() => {
-    if (receipt || !siteKey || !turnstileRef.current) return;
-
-    const mountWidget = () => {
-      if (window.turnstile && turnstileRef.current && !widgetIdRef.current) {
-        widgetIdRef.current = window.turnstile.render(turnstileRef.current, {
-          sitekey: siteKey,
-          size: turnstileRef.current.clientWidth < 300 ? 'compact' : 'flexible',
-          callback: (token: string) => { setTurnstileToken(token); setWidgetFailed(false); },
-          'error-callback': () => { setTurnstileToken(''); setWidgetFailed(true); },
-          'expired-callback': () => setTurnstileToken(''),
-        });
-      }
-    };
-
-    const failed = () => { setWidgetFailed(true); setTurnstileToken(''); };
-    const scriptId = 'cf-turnstile-script';
-    let script = document.getElementById(scriptId) as HTMLScriptElement | null;
-    if (window.turnstile) {
-      mountWidget();
-    } else {
-      if (!script) {
-        script = document.createElement('script');
-        script.id = scriptId;
-        script.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
-        script.async = true;
-        document.head.appendChild(script);
-      }
-      script.addEventListener('load', mountWidget);
-      script.addEventListener('error', failed);
-    }
-    return () => {
-      script?.removeEventListener('error', failed);
-      script?.removeEventListener('load', mountWidget);
-      if (widgetIdRef.current) window.turnstile?.remove(widgetIdRef.current);
-      widgetIdRef.current = null;
-    };
-  }, [siteKey, receipt, widgetAttempt]);
 
   function validateLocally(): Record<string, string> {
     const errs: Record<string, string> = {};
@@ -177,22 +128,28 @@ export function StickyEnquiryForm({ mode, settings, services }: StickyEnquiryFor
     if (trimmedMessage.length > 0 && (trimmedMessage.length < 10 || trimmedMessage.length > 1500)) {
       errs.message = 'If included, your note must be between 10 and 1500 characters.';
     }
-    if (!siteKey && !formToken) errs.formToken = verificationError || 'Preparing the form. Please try again in a moment.';
-    if (siteKey && !turnstileToken) {
-      errs.turnstileToken = 'Please complete the security verification check.';
-    }
+    if (!formToken) errs.formToken = verificationError || 'Preparing the form. Please try again in a moment.';
     return errs;
+  }
+
+  function showSubmissionError(error: string) {
+    setBannerError(error);
+    window.requestAnimationFrame(() => {
+      bannerErrorRef.current?.focus();
+      bannerErrorRef.current?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    });
   }
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+    const form = e.currentTarget as HTMLFormElement;
     if (submitting || !serviceType) return;
     setBannerError(null);
     const localErrors = validateLocally();
     if (Object.keys(localErrors).length > 0) {
       setFieldErrors(localErrors);
       setBannerError('Please check the highlighted fields.');
-      const field = (e.currentTarget as HTMLFormElement).elements.namedItem(Object.keys(localErrors)[0]);
+      const field = form.elements.namedItem(Object.keys(localErrors)[0]);
       if (field instanceof HTMLElement) field.focus();
       return;
     }
@@ -215,8 +172,6 @@ export function StickyEnquiryForm({ mode, settings, services }: StickyEnquiryFor
       idempotencyKeyRef.current = generateUuid();
     }
     if (formToken) payload.formToken = formToken;
-    if (turnstileToken) payload.turnstileToken = turnstileToken;
-
     try {
       const res = await fetch(`${API_BASE}/api/v1/enquiries`, {
         method: 'POST',
@@ -237,34 +192,36 @@ export function StickyEnquiryForm({ mode, settings, services }: StickyEnquiryFor
 
       if (res.status === 422 && data.fields) {
         if (data.fields.formToken) setTokenAttempt(n => n + 1);
-        if (data.fields.turnstileToken && widgetIdRef.current) {
-          window.turnstile?.reset(widgetIdRef.current);
-          setTurnstileToken('');
-        }
         setFieldErrors(data.fields);
-        setBannerError(Object.values(data.fields).join(' '));
+        const firstField = form.elements.namedItem(Object.keys(data.fields)[0]);
+        if (firstField instanceof HTMLElement) {
+          setBannerError(Object.values(data.fields).join(' '));
+          firstField.focus();
+        } else {
+          showSubmissionError(Object.values(data.fields).join(' '));
+        }
         return;
       }
 
       if (res.status === 429) {
         const seconds = Number(res.headers.get('Retry-After'));
-        setBannerError(seconds > 0 ? `Please retry in ${Math.ceil(seconds / 60)} minute(s), or contact us directly.` : 'Please retry later or contact us directly.');
+        showSubmissionError(seconds > 0 ? `Please retry in ${Math.ceil(seconds / 60)} minute(s), or contact us directly.` : 'Please retry later or contact us directly.');
         return;
       }
 
       if (res.status === 409 && data.code === 'idempotency_conflict') {
         idempotencyKeyRef.current = generateUuid();
-        setBannerError('Your request changed since the last attempt. Please click Submit again.');
+        showSubmissionError('Your request changed since the last attempt. Please click Submit again.');
         return;
       }
 
-      setBannerError(
+      showSubmissionError(
         data.message ||
           'We could not submit your enquiry right now. Please try again or call/text us directly.'
       );
     } catch {
-      setBannerError(
-        'Network error while reaching the booking server. Keep this page open to retain your entries, then retry or contact us directly.'
+      showSubmissionError(
+        'Network error while reaching the booking server. Your entries are retained on this page. Retry or contact us directly.'
       );
     } finally {
       setSubmitting(false);
@@ -284,7 +241,6 @@ export function StickyEnquiryForm({ mode, settings, services }: StickyEnquiryFor
     setFieldErrors({});
     setBannerError(null);
     idempotencyKeyRef.current = generateUuid();
-    setTurnstileToken('');
   }
 
   const phoneDigits = cleanPhoneHref(settings.contactPhone);
@@ -585,25 +541,13 @@ export function StickyEnquiryForm({ mode, settings, services }: StickyEnquiryFor
             </div>
           </div>
 
-          {/* Cloudflare Turnstile slot (active when NEXT_PUBLIC_TURNSTILE_SITE_KEY is configured) */}
           {verificationError && <p role="alert" className="text-sm text-red-800">{verificationError} <button className="underline" type="button" onClick={() => setTokenAttempt(n => n + 1)}>Retry verification</button></p>}
-          {siteKey && (
-            <div>
-              <div ref={turnstileRef} />
-              {widgetFailed && <div role="alert">Security verification is unavailable. <button type="button" className="underline" onClick={() => {
-                if (!window.turnstile) document.getElementById('cf-turnstile-script')?.remove();
-                setWidgetFailed(false);
-                setWidgetAttempt(n => n + 1);
-              }}>Retry verification</button> or use the contact options below.</div>}
-              {fieldErrors.turnstileToken && (
-                <p className="mt-1 text-xs text-red-700">{fieldErrors.turnstileToken}</p>
-              )}
-            </div>
-          )}
 
           {bannerError && (
             <div
+              ref={bannerErrorRef}
               role="alert"
+              tabIndex={-1}
               className="flex items-start gap-2.5 rounded-xl border border-red-300 bg-red-50/90 p-3.5 text-xs text-red-900"
             >
               <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-700" />

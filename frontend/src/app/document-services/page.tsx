@@ -15,6 +15,7 @@ import { formatCadFromCents } from '@/lib/format';
 import { Navbar } from '@/components/Navbar';
 import { Footer } from '@/components/Footer';
 import { StickyEnquiryForm } from '@/components/StickyEnquiryForm';
+import { EnquiryFormLink } from '@/components/EnquiryFormLink';
 
 export async function generateMetadata(): Promise<Metadata> {
   return {
@@ -45,13 +46,13 @@ export default async function DocumentServicesPage() {
 
         {/* Mobile jump-to-form button */}
         <div className="mt-5 lg:hidden">
-          <a
+          <EnquiryFormLink
             href="#enquiry-form"
             className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-espresso px-5 py-3 text-sm font-semibold text-ivory shadow-sm"
           >
             Jump to Enquiry Form
             <ArrowDown className="h-4 w-4 text-gold" />
-          </a>
+          </EnquiryFormLink>
         </div>
 
         {/* 2-COLUMN SPLIT LAYOUT: SCROLLABLE LEFT CONTENT + STICKY/STATIC RIGHT ENQUIRY FORM */}
@@ -180,7 +181,7 @@ export default async function DocumentServicesPage() {
             </section>
 
             {/* Commissioner vs Notary Explainer (PRD Module 1.2) */}
-            <section className="rounded-3xl border border-gold/40 bg-espresso p-6 text-ivory sm:p-8">
+            <section id="commissioner-vs-notary" className="scroll-mt-24 rounded-3xl border border-gold/40 bg-espresso p-6 text-ivory sm:p-8">
               <div className="flex items-center gap-2.5 text-gold">
                 <Scale className="h-5 w-5" />
                 <span className="text-[11px] font-semibold uppercase tracking-[0.18em]">

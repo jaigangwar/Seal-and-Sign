@@ -17,6 +17,7 @@ import { HSE_DISCIPLINES, IMAGES, type ProfileSection } from '@/lib/defaults';
 import { Navbar } from '@/components/Navbar';
 import { Footer } from '@/components/Footer';
 import { StickyEnquiryForm } from '@/components/StickyEnquiryForm';
+import { EnquiryFormLink } from '@/components/EnquiryFormLink';
 
 export async function generateMetadata(): Promise<Metadata> {
   return {
@@ -61,13 +62,13 @@ export default async function HseConsultingPage() {
 
         {/* Mobile jump-to-form CTA */}
         <div className="mt-5 lg:hidden">
-          <a
+          <EnquiryFormLink
             href="#enquiry-form"
             className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-espresso px-5 py-3 text-sm font-semibold text-ivory shadow-sm"
           >
             Jump to Employer Enquiry Form
             <ArrowDown className="h-4 w-4 text-gold" />
-          </a>
+          </EnquiryFormLink>
         </div>
 
         {/* 2-COLUMN SPLIT LAYOUT: SCROLLABLE LEFT CONTENT + STICKY/STATIC RIGHT ENQUIRY FORM */}

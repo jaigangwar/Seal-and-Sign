@@ -12,7 +12,6 @@ import { sendError } from './utils/errors.js';
 
 dotenv.config();
 
-if (Boolean(process.env.TURNSTILE_SECRET_KEY?.trim()) !== Boolean(process.env.TURNSTILE_SITE_KEY?.trim())) throw new Error('Optional Turnstile requires both API keys.');
 const app = express();
 const PORT = Number(process.env.PORT || 4000);
 

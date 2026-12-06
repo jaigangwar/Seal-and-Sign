@@ -8,7 +8,7 @@ Production-ready full-stack web portal built for **Seal & Sign** (Oath Commissio
 - **Dedicated Document Services Landing Page (`/document-services`)**: Desktop 2-column split — scrollable left content (Oath Commissioning, Printing, Printing + Commissioning, all 8 document categories, What to Bring checklist, Alberta Commissioner vs. Notary legal explainer, transparent pricing) paired with a **right-side Enquiry Form that scrolls with the page**.
 - **Dedicated HSE Consulting Landing Page (`/hse-consulting`)**: Desktop 2-column split — scrollable left content (8 employer HSE disciplines, COR vs. SECOR comparison table + mandatory Alberta audit independence notice, dynamic Consultant Profile from PostgreSQL) paired with a **sticky/static right-side Enquiry Form**.
 - **Protected Staff Admin Dashboard (`/admin` & `/admin/login`)**: HTTP-only cookie auth, cursor-paginated Enquiries list, status filters, strict workflow transitions (`received -> contacted -> confirmed | closed`), Edmonton time confirmation form, optimistic concurrency (`version` 409 handling), plus Owner editors for Website Content, Consultant Profile, and Services/Starting Prices.
-- **Node.js + Express + Neon PostgreSQL Backend (`/api/v1/*`)**: Full PRD API contract, transactional `Idempotency-Key` replay/conflict detection, Zod validation (422 field errors), Cloudflare Turnstile verification, rate limiting (429 + `Retry-After`), and all 7 SQL tables.
+- **Node.js + Express + Neon PostgreSQL Backend (`/api/v1/*`)**: Full PRD API contract, transactional `Idempotency-Key` replay/conflict detection, Zod validation (422 field errors), single-use form tokens, database-backed rate limiting (429 + `Retry-After`), and all 7 SQL tables.
 - **Zero-Setup Visual Preview (`preview/index.html`)**: Open directly in Chrome or Edge to inspect the Homepage, Document Services sticky-form layout, and HSE Consulting sticky-form layout immediately.
 
 ---
@@ -53,7 +53,7 @@ pnpm db:seed
 pnpm dev
 ```
 
-Set `OWNER_EMAIL` and a unique `OWNER_PASSWORD` of at least 12 characters before seeding. Seeding replaces the published example password on a matching existing owner and expires that owner’s sessions. By default, enquiries use a single-use form token and database-backed rate limiting. Optional Turnstile uses `TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY` together on the API.
+Set `OWNER_EMAIL` and a unique `OWNER_PASSWORD` of at least 12 characters before seeding. Seeding replaces the published example password on a matching existing owner and expires that owner’s sessions. Public enquiries use expiring, single-use server-issued form tokens and database-backed rate limiting; no third-party challenge keys are required.
 
 Verify backend health: `http://localhost:4000/health`
 

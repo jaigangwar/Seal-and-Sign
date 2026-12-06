@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { Menu, X, ArrowRight } from 'lucide-react';
 import type { SiteSettings } from '@/lib/defaults';
+import { EnquiryFormLink } from './EnquiryFormLink';
 
 interface NavbarProps {
   settings: SiteSettings;
@@ -79,13 +80,13 @@ export function Navbar({ settings }: NavbarProps) {
 
         {/* Desktop right actions */}
         <div className="ml-auto hidden items-center sm:flex lg:ml-0">
-          <a
+          <EnquiryFormLink
             href={ctaHref}
             className="inline-flex items-center gap-2 rounded-full bg-espresso px-5 py-2.5 text-sm font-semibold text-ivory shadow-sm transition hover:bg-bark"
           >
             Request an appointment
             <ArrowRight className="h-4 w-4" />
-          </a>
+          </EnquiryFormLink>
         </div>
 
         {/* Mobile menu trigger */}
@@ -117,14 +118,14 @@ export function Navbar({ settings }: NavbarProps) {
             ))}
           </nav>
           <div className="mt-4 flex flex-col gap-2.5 border-t border-hairline pt-4">
-            <a
+            <EnquiryFormLink
               href={ctaHref}
               onClick={() => setMobileOpen(false)}
               className="inline-flex items-center justify-center gap-2 rounded-full bg-espresso px-4 py-2.5 text-sm font-semibold text-ivory"
             >
               Arrange Appointment
               <ArrowRight className="h-4 w-4" />
-            </a>
+            </EnquiryFormLink>
           </div>
         </div>
       )}

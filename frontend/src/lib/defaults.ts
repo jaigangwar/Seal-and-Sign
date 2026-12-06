@@ -136,7 +136,7 @@ export const DEFAULT_PROFILE: GroupedProfile = {
       id: 'default-edu-1',
       section: 'education',
       title: "Bachelor's Degree & Occupational Health and Safety Studies",
-      organisation: 'Post-Secondary Institution',
+      organisation: null,
       year: 2020,
       summary:
         'Formal academic foundation in workplace health, safety, and environmental risk management aligned with Alberta OHS standards.',

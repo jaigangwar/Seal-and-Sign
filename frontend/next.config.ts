@@ -12,12 +12,6 @@ const nextConfig: NextConfig = {
         (process.env.VERCEL_ENV === 'production' && (api.protocol !== 'https:' || ['localhost', '127.0.0.1', '[::1]'].includes(api.hostname)))) {
       throw new Error('Configure the deployed API HTTPS origin.');
     }
-    if (process.env.VERCEL_ENV === 'production') {
-      const health = await fetch(new URL('/health', api.origin), { signal: AbortSignal.timeout(60000) });
-      if (!health.ok || (await health.json()).schemaVersion !== 3) {
-        throw new Error('Deploy the matching enquiry API and verify its readiness before publishing the frontend.');
-      }
-    }
     return [{ source: '/api/v1/:path*', destination: api.origin + '/api/v1/:path*' }];
   },
   images: {

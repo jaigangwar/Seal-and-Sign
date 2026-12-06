@@ -4,7 +4,6 @@ import { requireStaff } from '../middleware/auth.js';
 import { generateSessionToken, sessionDigest, hashRequestPayload } from '../utils/crypto.js';
 import { sendError, zodToFieldErrors } from '../utils/errors.js';
 import { createRateLimiter } from '../utils/rateLimit.js';
-import { verifyTurnstileToken } from '../utils/turnstile.js';
 import { createEnquirySchema, validTimestamp, patchEnquirySchema, ENQUIRY_STATUSES_SET, EnquiryStatus } from '../validation/schemas.js';
 
 export const enquiriesRouter = Router();
@@ -49,8 +48,6 @@ function serializeEnquiryDetail(row: Record<string, any>) {
 // A browser obtains a short-lived token for one successful enquiry.
 enquiriesRouter.get('/form-token', createRateLimiter({ windowMs: 900000, maxRequests: 90 }), async (_req, res, next) => {
   res.set('Cache-Control', 'no-store');
-  const siteKey = process.env.TURNSTILE_SITE_KEY?.trim();
-  if (siteKey) return res.json({ siteKey });
   try {
     const token = generateSessionToken();
     await pool.query('DELETE FROM enquiry_form_tokens WHERE expires_at <= now()');
@@ -75,7 +72,7 @@ enquiriesRouter.post('/', publicEnquiryRateLimit, async (req, res) => {
     });
   }
 
-  const { turnstileToken, formToken, ...enquiryData } = parsed.data;
+  const { formToken, ...enquiryData } = parsed.data;
   const requestHash = hashRequestPayload(enquiryData);
 
   let client;
@@ -103,13 +100,13 @@ enquiriesRouter.post('/', publicEnquiryRateLimit, async (req, res) => {
       await client.query('ROLLBACK');
       return sendError(res, 422, 'validation_error', { fields: { serviceType: 'This service is currently unavailable. Choose another service.' } });
     }
-    const useWidget = Boolean(process.env.TURNSTILE_SITE_KEY?.trim());
-    const verified = useWidget
-      ? await verifyTurnstileToken(turnstileToken, req.ip)
-      : formToken && (await client.query('DELETE FROM enquiry_form_tokens WHERE digest = $1 AND expires_at > now() RETURNING digest', [sessionDigest(formToken)])).rowCount;
+    const verified = formToken && (await client.query(
+      'DELETE FROM enquiry_form_tokens WHERE digest = $1 AND expires_at > now() RETURNING digest',
+      [sessionDigest(formToken)]
+    )).rowCount;
     if (!verified) {
       await client.query('ROLLBACK');
-      return sendError(res, 422, 'validation_error', { fields: { [useWidget ? 'turnstileToken' : 'formToken']: 'Verification expired or unavailable. Retry or contact us directly.' } });
+      return sendError(res, 422, 'validation_error', { fields: { formToken: 'Verification expired or unavailable. Retry or contact us directly.' } });
     }
     const insertRes = await client.query(
       `INSERT INTO enquiries (

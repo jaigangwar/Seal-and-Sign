@@ -71,7 +71,6 @@ export const createEnquirySchema = z
         .optional()
     ),
     formToken: z.string().max(128).optional(),
-    turnstileToken: z.string().max(2048).optional(),
   })
   .superRefine((data, ctx) => {
     if (!data.contactEmail && !data.contactPhone) {

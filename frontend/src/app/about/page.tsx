@@ -84,7 +84,7 @@ export default async function AboutPage() {
           <p className="mt-3 leading-relaxed text-taupe">His committee work includes the Alberta Construction Safety Association’s Edmonton Regional Safety Committee and the Ontario Petroleum Contractors Association’s POST Advisory Committee. He has also supported community meal distribution with Sanatan Seva Mission.</p>
           <div className="mt-6 flex flex-wrap gap-x-6 gap-y-3 font-semibold text-bark underline decoration-gold underline-offset-4">
             <Link href="/document-services">Document services</Link><Link href="/hse-consulting">Workplace HSE consulting</Link>
-            <Link href="/#reviews">Read client reviews</Link>
+            {settings.socialLinks.google && <Link href="/#reviews">Read client reviews</Link>}
           </div>
         </section>
       </main>
