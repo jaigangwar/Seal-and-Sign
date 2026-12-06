@@ -53,7 +53,7 @@ pnpm db:seed
 pnpm dev
 ```
 
-Set `OWNER_EMAIL` and a unique `OWNER_PASSWORD` of at least 12 characters before seeding. Seeding replaces the published example password on a matching existing owner and expires that owner’s sessions. Public enquiries use expiring, single-use server-issued form tokens and database-backed rate limiting; no third-party challenge keys are required.
+Set `OWNER_EMAIL` and a unique `OWNER_PASSWORD` of at least 12 characters before seeding. Seeding synchronizes a matching existing owner to the configured password when it changes and expires that owner’s sessions; the configured value is authoritative on each deployment. Public enquiries use expiring, single-use server-issued form tokens and database-backed rate limiting; no third-party challenge keys are required.
 
 Verify backend health: `http://localhost:4000/health`
 

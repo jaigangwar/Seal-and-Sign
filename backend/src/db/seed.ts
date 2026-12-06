@@ -30,7 +30,7 @@ async function run() {
         [ownerName, ownerEmail, passwordHash]
       );
       console.log(`[seed] Created owner account: ${ownerEmail}`);
-    } else if (existing.rows[0].role === 'owner' && await verifyPassword('ChangeMeNow!2026', existing.rows[0].password_hash)) {
+    } else if (existing.rows[0].role === 'owner' && !(await verifyPassword(ownerPassword, existing.rows[0].password_hash))) {
       await client.query('UPDATE staff_users SET password_hash = $1 WHERE id = $2', [hashPassword(ownerPassword), existing.rows[0].id]);
       await client.query('DELETE FROM staff_sessions WHERE staff_id = $1', [existing.rows[0].id]);
     } else {
