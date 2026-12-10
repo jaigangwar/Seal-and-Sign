@@ -22,6 +22,7 @@ declare global {
 export const SESSION_COOKIE_NAME = process.env.SESSION_COOKIE_NAME || 'ss_staff_session';
 
 export async function requireStaff(req: Request, res: Response, next: NextFunction) {
+  res.setHeader('Cache-Control', 'no-store');
   const token = req.cookies?.[SESSION_COOKIE_NAME];
   if (!token || typeof token !== 'string') {
     return sendError(res, 401, 'unauthenticated');

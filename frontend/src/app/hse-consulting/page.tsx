@@ -1,3 +1,5 @@
+import { getPageContent } from '@/lib/pageContent';
+import { EditableSections } from '@/components/EditableSections';
 import { formatCadFromCents } from '@/lib/format';
 import type { Metadata } from 'next';
 import Link from 'next/link';
@@ -13,18 +15,20 @@ import {
   Check,
 } from 'lucide-react';
 import { fetchProfile, fetchServices, fetchSiteSettings } from '@/lib/api';
-import { HSE_DISCIPLINES, IMAGES, type ProfileSection } from '@/lib/defaults';
+import type { ProfileSection } from '@/lib/defaults';
 import { Navbar } from '@/components/Navbar';
 import { Footer } from '@/components/Footer';
 import { StickyEnquiryForm } from '@/components/StickyEnquiryForm';
 import { EnquiryFormLink } from '@/components/EnquiryFormLink';
+import { ContactActions } from '@/components/ContactActions';
+import { createPageMetadata } from '@/lib/siteMetadata';
 
 export async function generateMetadata(): Promise<Metadata> {
-  return {
-    title: 'Workplace HSE Consulting & COR / SECOR Preparation in Edmonton',
-    description:
-      'Alberta workplace health, safety and environment consulting in Greater Edmonton. Safety program setup from scratch, Alberta OHS compliance, and COR / SECOR readiness.',
-  };
+  return createPageMetadata(
+    'Workplace HSE Consulting & COR / SECOR Preparation in Edmonton',
+    'Alberta workplace health, safety and environment consulting in Greater Edmonton. Safety program setup from scratch, Alberta OHS compliance, and COR / SECOR readiness.',
+    '/hse-consulting',
+  );
 }
 
 const SECTION_META: {
@@ -44,6 +48,7 @@ export default async function HseConsultingPage() {
     fetchServices(),
     fetchProfile(),
   ]);
+  const content = getPageContent(settings);
   const hseService = services.find((s) => s.serviceType === 'hse');
 
   return (
@@ -79,19 +84,17 @@ export default async function HseConsultingPage() {
             <section className="overflow-hidden rounded-[2rem] border border-hairline bg-cream shadow-editorial">
               <div className="relative h-64 w-full sm:h-72">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src={IMAGES.hseHero}
+                {content.hseImage && <img
+                  src={content.hseImage}
                   alt="Workplace HSE consulting and safety program walkthrough in Greater Edmonton, Alberta"
                   className="h-full w-full object-cover"
-                />
+                />}
                 <div className="absolute inset-0 bg-gradient-to-t from-espresso/85 via-espresso/30 to-transparent" />
                 <div className="absolute bottom-6 left-6 right-6">
                   <span className="inline-flex rounded-full bg-cream/95 px-3 py-1 text-[11px] font-bold uppercase tracking-[0.15em] text-espresso">
                     Discipline 02 • Employers &amp; Site Managers
                   </span>
-                  <h1 className="mt-3 font-serif text-3xl font-bold leading-tight text-ivory sm:text-4xl">
-                    {hseService?.displayName || 'HSE Consulting'}
-                  </h1>
+                  <h1 className="mt-3 font-serif text-3xl font-bold leading-tight text-ivory sm:text-4xl">{content.hseTitle}</h1>
                 </div>
               </div>
 
@@ -120,8 +123,10 @@ export default async function HseConsultingPage() {
               </div>
             </section>
 
-            {/* HSE Consulting Disciplines Grid */}
-            <section aria-labelledby="hse-disciplines-heading">
+            <EditableSections items={content.hseSections} />
+            <ContactActions settings={settings} />
+
+            {content.hseOfferings.length > 0 && <section aria-labelledby="hse-disciplines-heading">
               <span className="text-[11px] font-semibold uppercase tracking-[0.18em] text-brass">
                 HSE Consulting Disciplines
               </span>
@@ -138,19 +143,19 @@ export default async function HseConsultingPage() {
               </p>
 
               <div className="mt-6 grid gap-4 sm:grid-cols-2">
-                {HSE_DISCIPLINES.map((item) => (
-                  <article key={item.title} className="editorial-card rounded-2xl p-5">
+                {content.hseOfferings.map((item, index) => (
+                  <article key={index} className="editorial-card rounded-2xl p-5">
                     <div className="flex items-start gap-2.5">
                       <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-brass" />
                       <div>
                         <h3 className="font-serif text-lg font-bold text-espresso">{item.title}</h3>
-                        <p className="mt-1.5 text-xs leading-relaxed text-taupe">{item.detail}</p>
+                        <p className="mt-1.5 text-xs leading-relaxed text-taupe">{item.body}</p>
                       </div>
                     </div>
                   </article>
                 ))}
               </div>
-            </section>
+            </section>}
 
             {/* COR vs SECOR Explainer Table (PRD Module 2.2) */}
             <section
@@ -181,8 +186,8 @@ export default async function HseConsultingPage() {
                   <tbody className="divide-y divide-ivory/10 text-ivory/90">
                     <tr>
                       <td className="px-4 py-3 font-semibold text-ivory">Company Size</td>
-                      <td className="px-4 py-3">More than 10 employees</td>
-                      <td className="px-4 py-3">10 or fewer employees</td>
+                      <td className="px-4 py-3">ACSA accepts COR applications from employers with two or more employees.</td>
+                      <td className="px-4 py-3">Up to 10 employees at any point in the past 12 months, counting everyone covered by the employer’s WCB account.</td>
                     </tr>
                     <tr>
                       <td className="px-4 py-3 font-semibold text-ivory">Review / Audit Type</td>
@@ -190,20 +195,20 @@ export default async function HseConsultingPage() {
                       <td className="px-4 py-3">Self-assessment reviewed by Certifying Partner</td>
                     </tr>
                     <tr>
-                      <td className="px-4 py-3 font-semibold text-ivory">Pass Mark</td>
-                      <td className="px-4 py-3">≥ 80% overall &amp; ≥ 50% in each element</td>
-                      <td className="px-4 py-3">Same standard (80% overall / 50% per element)</td>
-                    </tr>
-                    <tr>
-                      <td className="px-4 py-3 font-semibold text-ivory">Typical Timeline</td>
-                      <td className="px-4 py-3">12+ months if building from scratch</td>
-                      <td className="px-4 py-3">Varies by readiness &amp; Certifying Partner</td>
+                      <td className="px-4 py-3 font-semibold text-ivory">Records to prepare</td>
+                      <td className="px-4 py-3" colSpan={2}>ACSA asks employers in either program to put their safety system into practice and collect at least three months of records before the first audit or evaluation.</td>
                     </tr>
                   </tbody>
                 </table>
               </div>
 
-              {/* Mandatory Alberta Independence Notice per PRD Module 2.2 */}
+              <div className="mt-4 flex flex-wrap gap-x-5 gap-y-3 text-sm font-semibold text-gold underline underline-offset-4">
+                <a href="https://www.youracsa.ca/cor-secor/cor-process/">ACSA’s COR process</a>
+                <a href="https://www.youracsa.ca/cor-secor/secor-process/">ACSA’s SECOR process</a>
+                <a href="https://www.alberta.ca/find-employers-with-cor">Find an employer’s COR in the Alberta directory</a>
+              </div>
+
+{content.corCertificate && <a href={content.corCertificate} className="mt-5 inline-block font-semibold text-gold underline">View ACSA COR certificate</a>}
               <div className="mt-5 flex items-start gap-3 rounded-2xl border border-gold/40 bg-ivory/[0.06] p-4 text-xs leading-relaxed text-ivory/85">
                 <Info className="mt-0.5 h-4 w-4 shrink-0 text-gold" />
                 <p>

@@ -1,3 +1,5 @@
+import type { PageContent } from './pageContent';
+
 export type ServiceType = 'oath' | 'hse' | 'oath_and_hse' | 'printing' | 'printing_and_oath';
 export type TimingPreference = 'weekday_daytime' | 'evening' | 'weekend' | 'urgent_same_day';
 export type EnquiryStatus = 'received' | 'contacted' | 'confirmed' | 'closed';
@@ -9,6 +11,7 @@ export interface SiteSettings {
   contactPhone: string;
   contactEmail: string;
   serviceAreaText: string | null;
+  pageContent?: PageContent;
   businessHours: Record<string, string> | null;
   socialLinks: {
     facebook: string | null;
@@ -46,30 +49,41 @@ export interface ProfileEntry {
 
 export type GroupedProfile = Record<ProfileSection, ProfileEntry[]>;
 
+export const OFFICE_ADDRESS = {
+  streetAddress: '1407 76 Street NW',
+  addressLocality: 'Edmonton',
+  addressRegion: 'AB',
+  postalCode: 'T6K 3G3',
+  addressCountry: 'CA',
+};
+
+export const OFFICE_ADDRESS_LINE = `${OFFICE_ADDRESS.streetAddress}, ${OFFICE_ADDRESS.addressLocality}, ${OFFICE_ADDRESS.addressRegion} ${OFFICE_ADDRESS.postalCode}`;
+export const OFFICE_DIRECTIONS_URL = `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(OFFICE_ADDRESS_LINE)}`;
+
 export const DEFAULT_SITE_SETTINGS: SiteSettings = {
   businessName: 'Seal & Sign',
-  tagline: 'Oath Commissioning, Document Printing & Workplace HSE Consulting in Greater Edmonton',
+  tagline: 'Commissioner for Oaths & Health & Safety Consultant in Edmonton & the Greater Edmonton Area',
   contactPhone: '780-918-8863',
   contactEmail: 'best.consulting@outlook.com',
-  serviceAreaText: 'Greater Edmonton, Downtown, Windermere, Leduc & Sherwood Park',
+  serviceAreaText: 'Edmonton, Mill Woods, Sherwood Park, St. Albert, Leduc, Nisku, Spruce Grove, Stony Plain & Fort Saskatchewan',
   businessHours: {
-    monday: 'By arrangement (Daytime & Evening)',
-    tuesday: 'By arrangement (Daytime & Evening)',
-    wednesday: 'By arrangement (Daytime & Evening)',
-    thursday: 'By arrangement (Daytime & Evening)',
-    friday: 'By arrangement (Daytime & Evening)',
-    saturday: 'Weekend appointments by arrangement',
-    sunday: 'Weekend appointments by arrangement',
+    monday: '4:00 PM – 10:00 PM, by appointment',
+    tuesday: '4:00 PM – 10:00 PM, by appointment',
+    wednesday: '4:00 PM – 10:00 PM, by appointment',
+    thursday: '4:00 PM – 10:00 PM, by appointment',
+    friday: '4:00 PM – 10:00 PM, by appointment',
+    saturday: '4:00 PM – 10:00 PM, by appointment',
+    sunday: '4:00 PM – 10:00 PM, by appointment',
   },
   socialLinks: {
     facebook: null,
-    google: null,
-    linkedin: null,
+    google: 'https://share.google/1kTCw4BTJwhtQhWJA',
+    linkedin: 'https://www.linkedin.com/in/prashant-sharma-crsp-ncso-css/',
   },
   seo: {
     metaTitle: 'Seal & Sign | Commissioner for Oaths & HSE Consulting Edmonton',
     metaDescription:
-      'Alberta Commissioner for Oaths, document printing, and workplace HSE & COR/SECOR consulting across Greater Edmonton. Evenings & weekends by arrangement.',
+      'Commissioner for Oaths in Greater Edmonton, 4 PM to 10 PM by appointment. Mobile visits and workplace health and safety consulting across Alberta.',
   },
   version: 1,
   updatedAt: '2026-12-04T00:00:00.000Z',
@@ -94,7 +108,7 @@ export const DEFAULT_SERVICES: ServiceItem[] = [
       'Clean document printing for personal, legal, and business paperwork prior to signing or submission across Greater Edmonton.',
     startingPriceCadCents: null,
     documentExamples: 'Affidavits, Declarations, Consent templates, Application packets',
-    isVisible: true,
+    isVisible: false,
     version: 1,
   },
   {
@@ -104,7 +118,7 @@ export const DEFAULT_SERVICES: ServiceItem[] = [
       'Print your prepared paperwork and complete your Alberta oath commissioning in a single arranged appointment.',
     startingPriceCadCents: 2500,
     documentExamples: 'Printed & commissioned affidavits, statutory declarations, travel & insurance paperwork',
-    isVisible: true,
+    isVisible: false,
     version: 1,
   },
   {
@@ -246,12 +260,6 @@ export const DOCUMENT_CARDS = [
     badge: 'Career & Residency',
     detail:
       'Commissioning for employment verification declarations, Alberta residency statements, and supporting personal affidavits.',
-  },
-  {
-    title: 'Document Printing (Standalone or Combined)',
-    badge: 'Quoted on Enquiry',
-    detail:
-      'Need clean, crisp hard copies before signing? Request document printing on its own or combined with your commissioning appointment.',
   },
 ];
 

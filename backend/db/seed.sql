@@ -17,24 +17,24 @@ INSERT INTO site_settings (
 ) VALUES (
   1,
   'Seal & Sign',
-  'Oath Commissioning, Document Printing & Workplace HSE Consulting in Greater Edmonton',
+  'Commissioner for Oaths & Health & Safety Consultant in Edmonton & the Greater Edmonton Area',
   '780-918-8863',
   'best.consulting@outlook.com',
-  'Greater Edmonton, Downtown, Windermere, Leduc & Sherwood Park',
+  'Edmonton, Mill Woods, Sherwood Park, St. Albert, Leduc, Nisku, Spruce Grove, Stony Plain & Fort Saskatchewan',
   '{
-    "monday": "By arrangement (Daytime & Evening)",
-    "tuesday": "By arrangement (Daytime & Evening)",
-    "wednesday": "By arrangement (Daytime & Evening)",
-    "thursday": "By arrangement (Daytime & Evening)",
-    "friday": "By arrangement (Daytime & Evening)",
-    "saturday": "Weekend appointments by arrangement",
-    "sunday": "Weekend appointments by arrangement"
+    "monday": "4:00 PM – 10:00 PM, by appointment",
+    "tuesday": "4:00 PM – 10:00 PM, by appointment",
+    "wednesday": "4:00 PM – 10:00 PM, by appointment",
+    "thursday": "4:00 PM – 10:00 PM, by appointment",
+    "friday": "4:00 PM – 10:00 PM, by appointment",
+    "saturday": "4:00 PM – 10:00 PM, by appointment",
+    "sunday": "4:00 PM – 10:00 PM, by appointment"
   }'::jsonb,
   NULL,
-  NULL,
-  NULL,
+  'https://share.google/1kTCw4BTJwhtQhWJA',
+  'https://www.linkedin.com/in/prashant-sharma-crsp-ncso-css/',
   'Seal & Sign | Alberta Commissioner for Oaths & HSE',
-  'Alberta Commissioner for Oaths, document printing, and workplace HSE & COR/SECOR consulting across Greater Edmonton. Evenings & weekends by arrangement.',
+  'Commissioner for Oaths in Greater Edmonton, 4 PM to 10 PM by appointment. Mobile visits and workplace health and safety consulting across Alberta.',
   1
 )
 ON CONFLICT (id) DO NOTHING;
@@ -56,7 +56,7 @@ VALUES
     'Clean, high-resolution document printing for personal, legal, and business paperwork prior to signing or submission across Greater Edmonton.',
     NULL,
     'Application packets, Legal forms, Affidavits, Declarations, Travel consent templates',
-    TRUE,
+    FALSE,
     1
   ),
   (
@@ -65,7 +65,7 @@ VALUES
     'Convenient combined service: print your prepared documents cleanly and complete your Alberta commissioning in one arranged appointment.',
     2500,
     'Printed & commissioned affidavits, declarations, travel letters, insurance & employment paperwork',
-    TRUE,
+    FALSE,
     1
   ),
   (

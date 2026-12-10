@@ -23,3 +23,9 @@ test('password hashes remain compatible and sessions use digests', async () => {
   assert.equal(sessionDigest('example').length,64);
   assert.equal(hashRequestPayload({ b: 1, a: 2 }),hashRequestPayload({ a: 2, b: 1 }));
 });
+
+test('editable media accepts local paths and valid HTTPS URLs', () => {
+  const accepts = logo => patchSiteSettingsSchema.safeParse({ version: 1, pageContent: { logo } }).success;
+  for (const value of ['', '/office%20photo.jpg', 'https://example.org/photo.jpg']) assert.ok(accepts(value));
+  for (const value of ['https://[', '//example.org/image', 'https://user@example.org/logo']) assert.equal(accepts(value), false);
+});

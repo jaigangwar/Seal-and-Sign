@@ -1,9 +1,10 @@
 'use client';
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { Menu, X, ArrowRight } from 'lucide-react';
+import { contentFields } from '@/lib/pageContent';
 import type { SiteSettings } from '@/lib/defaults';
 import { EnquiryFormLink } from './EnquiryFormLink';
 
@@ -12,8 +13,10 @@ interface NavbarProps {
 }
 
 export function Navbar({ settings }: NavbarProps) {
+  const logo = settings.pageContent?.logo ?? contentFields.logo;
   const pathname = usePathname();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const menuToggle = useRef<HTMLButtonElement>(null);
 
   const navLinks = [
     { href: '/', label: 'Home' },
@@ -30,14 +33,19 @@ export function Navbar({ settings }: NavbarProps) {
       : '/document-services#enquiry-form';
 
   return (
-    <header className="sticky top-0 z-40 border-b border-hairline/90 bg-ivory/95 backdrop-blur-md">
+    <header className="sticky top-0 z-40 border-b border-hairline/90 bg-ivory/95 backdrop-blur-md" onKeyDown={(event) => {
+      if (event.key === 'Escape' && mobileOpen) {
+        setMobileOpen(false);
+        menuToggle.current?.focus();
+      }
+    }}>
       <a href="#main-content" className="sr-only focus:not-sr-only focus:absolute focus:z-50 focus:bg-cream focus:p-3">Skip to main content</a>
       <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-3.5 sm:px-6">
         <Link href="/" className="group flex items-center gap-3">
-          <div className="relative h-11 w-11 shrink-0 overflow-hidden rounded-xl border border-gold/40 bg-espresso shadow-sm">
+          <div hidden={!logo} className="relative h-11 w-11 shrink-0 overflow-hidden rounded-xl border border-gold/40 bg-espresso shadow-sm">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
-              src="/logo.jpg"
+              src={logo || undefined}
               alt={`${settings.businessName} emblem`}
               width={44}
               height={44}
@@ -91,10 +99,11 @@ export function Navbar({ settings }: NavbarProps) {
 
         {/* Mobile menu trigger */}
         <button
+          ref={menuToggle}
           type="button"
           onClick={() => setMobileOpen((v) => !v)}
           aria-expanded={mobileOpen}
-          aria-controls="mobile-navigation"
+          aria-controls={mobileOpen ? 'mobile-navigation' : undefined}
           aria-label="Toggle navigation menu"
           className="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-hairline bg-cream text-espresso lg:hidden"
         >

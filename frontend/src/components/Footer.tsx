@@ -1,3 +1,6 @@
+'use client';
+
+import { getPageContent, officeDirections } from '@/lib/pageContent';
 import Link from 'next/link';
 import { Phone, Mail, MessageSquare, MapPin } from 'lucide-react';
 import type { SiteSettings } from '@/lib/defaults';
@@ -8,6 +11,7 @@ interface FooterProps {
 }
 
 export function Footer({ settings }: FooterProps) {
+  const content = getPageContent(settings);
   const phoneDigits = cleanPhoneHref(settings.contactPhone);
 
   return (
@@ -17,16 +21,16 @@ export function Footer({ settings }: FooterProps) {
           {/* Brand column */}
           <div className="md:col-span-5">
             <div className="flex items-center gap-3">
-              <div className="h-11 w-11 overflow-hidden rounded-xl border border-gold/40 bg-bark">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
+              {content.logo && (
+                // eslint-disable-next-line @next/next/no-img-element
                 <img
-                  src="/logo.jpg"
+                  src={content.logo}
                   alt={`${settings.businessName} emblem`}
                   width={44}
                   height={44}
-                  className="h-full w-full object-cover"
+                  className="h-11 w-11 shrink-0 rounded-xl border border-gold/40 bg-bark object-cover"
                 />
-              </div>
+              )}
               <div>
                 <p className="font-serif text-xl font-bold text-ivory">{settings.businessName}</p>
                 <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-gold">
@@ -36,7 +40,7 @@ export function Footer({ settings }: FooterProps) {
             </div>
             <p className="mt-5 max-w-md text-sm leading-relaxed text-ivory/75">
               {settings.tagline ||
-                'Commissioner for Oaths document commissioning, printing, and workplace HSE consulting across Greater Edmonton, Alberta.'}
+                'Commissioner for Oaths document commissioning and workplace HSE consulting across Greater Edmonton, Alberta.'}
             </p>
             <p className="mt-4 flex items-center gap-2 text-xs text-ivory/65">
               <MapPin className="h-3.5 w-3.5 shrink-0 text-gold" />
@@ -53,11 +57,6 @@ export function Footer({ settings }: FooterProps) {
               <li>
                 <Link href="/document-services" className="transition hover:text-gold">
                   Oath &amp; Document Commissioning
-                </Link>
-              </li>
-              <li>
-                <Link href="/document-services#printing" className="transition hover:text-gold">
-                  Document Printing Services
                 </Link>
               </li>
               <li>
@@ -84,11 +83,10 @@ export function Footer({ settings }: FooterProps) {
           {/* Direct contact */}
           <div className="md:col-span-4">
             <h3 className="text-xs font-semibold uppercase tracking-[0.18em] text-gold">
-              Direct Dispatch
+              Contact Prashant
             </h3>
             <p className="mt-4 text-xs text-ivory/65">
-              Appointments are arranged directly. Calling, texting, or emailing opens your device
-              app without submitting an online form.
+              {content.officeHours}
             </p>
             <div className="mt-4 space-y-2.5 text-sm">
               <a
@@ -113,6 +111,15 @@ export function Footer({ settings }: FooterProps) {
                 {settings.contactEmail}
               </a>
             </div>
+
+            <address className="mt-5 text-sm not-italic leading-relaxed text-ivory/80">
+              <strong className="block text-ivory">Home office · By appointment only</strong>
+              {content.officeAddress}
+              <a href={officeDirections(content.officeAddress)}
+                className="mt-1 block w-fit font-semibold text-gold underline underline-offset-4">
+                Get directions to the office
+              </a>
+            </address>
 
             {settings.businessHours && Object.values(settings.businessHours).some(Boolean) && <details className="mt-5 text-sm">
               <summary className="cursor-pointer">Business hours</summary>

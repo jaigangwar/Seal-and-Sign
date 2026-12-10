@@ -4,7 +4,7 @@ import helmet from 'helmet';
 import cookieParser from 'cookie-parser';
 import dotenv from 'dotenv';
 import { applySchema } from './db/schema.js';
-import { verifyDbConnection } from './db/pool.js';
+import { SCHEMA_VERSION, verifyDbConnection } from './db/pool.js';
 import { enquiriesRouter } from './routes/enquiries.js';
 import { authRouter } from './routes/auth.js';
 import { contentRouter } from './routes/content.js';
@@ -48,7 +48,7 @@ app.use((err: any, _req: express.Request, res: express.Response, next: express.N
 app.get('/health', async (_req, res) => {
   try {
     await verifyDbConnection();
-    return res.status(200).json({ status: 'ok', database: 'connected', schemaVersion: 3 });
+    return res.status(200).json({ status: 'ok', database: 'connected', schemaVersion: SCHEMA_VERSION });
   } catch (err: any) {
     return res.status(503).json({ status: 'degraded', database: 'unavailable' });
   }

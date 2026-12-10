@@ -1,3 +1,5 @@
+import { getPageContent } from '@/lib/pageContent';
+import { EditableSections } from '@/components/EditableSections';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import {
@@ -10,25 +12,26 @@ import {
   AlertCircle,
 } from 'lucide-react';
 import { fetchServices, fetchSiteSettings } from '@/lib/api';
-import { IMAGES } from '@/lib/defaults';
 import { formatCadFromCents } from '@/lib/format';
 import { Navbar } from '@/components/Navbar';
 import { Footer } from '@/components/Footer';
 import { StickyEnquiryForm } from '@/components/StickyEnquiryForm';
 import { EnquiryFormLink } from '@/components/EnquiryFormLink';
+import { createPageMetadata } from '@/lib/siteMetadata';
 
 export async function generateMetadata(): Promise<Metadata> {
-  return {
-    title: 'Oath Commissioning & Document Printing in Greater Edmonton',
-    description:
-      'Alberta Commissioner for Oaths for affidavits, statutory declarations, travel consent letters, legal name changes, will execution, and document printing across Greater Edmonton.',
-  };
+  return createPageMetadata(
+    'Oath Commissioning in Greater Edmonton',
+    'Alberta Commissioner for Oaths for affidavits, statutory declarations, travel consent letters, legal name changes, and affidavits of execution across Greater Edmonton.',
+    '/document-services',
+  );
 }
 
 export default async function DocumentServicesPage() {
   const [settings, services] = await Promise.all([fetchSiteSettings(), fetchServices()]);
+  const content = getPageContent(settings);
   const oathService = services.find((s) => s.serviceType === 'oath');
-  const documentServices = services.filter(s => ['oath', 'printing', 'printing_and_oath', 'oath_and_hse'].includes(s.serviceType));
+  const documentServices = services.filter(s => ['oath', 'oath_and_hse'].includes(s.serviceType));
   const oathPrice = formatCadFromCents(oathService?.startingPriceCadCents);
   return (
     <>
@@ -63,19 +66,17 @@ export default async function DocumentServicesPage() {
             <section className="overflow-hidden rounded-[2rem] border border-hairline bg-cream shadow-editorial">
               <div className="relative h-64 w-full sm:h-72">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src={IMAGES.documentHero}
-                  alt="Alberta Commissioner for Oaths commissioning affidavits and statutory declarations"
-                  className="h-full w-full object-cover"
-                />
+                {content.documentImage && <img
+                  src={content.documentImage}
+                  alt="The Alberta Legislature Building in Edmonton in winter"
+                  className="h-full w-full object-cover object-[center_12%]"
+                />}
                 <div className="absolute inset-0 bg-gradient-to-t from-espresso/85 via-espresso/30 to-transparent" />
                 <div className="absolute bottom-6 left-6 right-6">
                   <span className="inline-flex rounded-full bg-cream/95 px-3 py-1 text-[11px] font-bold uppercase tracking-[0.15em] text-espresso">
                     Discipline 01 • Greater Edmonton, Alberta
                   </span>
-                  <h1 className="mt-3 font-serif text-3xl font-bold leading-tight text-ivory sm:text-4xl">
-                    Oath Commissioning &amp; Document Printing
-                  </h1>
+                  <h1 className="mt-3 font-serif text-3xl font-bold leading-tight text-ivory sm:text-4xl">{content.documentTitle}</h1>
                 </div>
               </div>
 
@@ -96,7 +97,7 @@ export default async function DocumentServicesPage() {
               </div>
             </section>
 
-            {/* Document Types Grid (PRD Module 1.1) */}
+<EditableSections items={content.documentSections} />
             <section aria-labelledby="doc-types-heading">
               <span className="text-[11px] font-semibold uppercase tracking-[0.18em] text-brass">
                 Commissioning Scope &amp; Documents
@@ -105,7 +106,7 @@ export default async function DocumentServicesPage() {
                 id="doc-types-heading"
                 className="mt-2 font-serif text-3xl font-bold text-espresso"
               >
-                Documents we commission &amp; print.
+                Documents we commission.
               </h2>
               <p className="mt-2 text-sm leading-relaxed text-taupe">
                 Every document is handled with strict confidentiality. If you are unsure whether
@@ -205,7 +206,6 @@ export default async function DocumentServicesPage() {
                     <li>• Administering oaths and formal affirmations</li>
                     <li>• Taking affidavits and statutory declarations for use in Alberta</li>
                     <li>• Commissioning Affidavits of Execution (e.g., wills)</li>
-                    <li>• Document printing prior to commissioning</li>
                   </ul>
                 </div>
                 <div className="rounded-2xl border border-ivory/15 bg-ivory/[0.05] p-4">
@@ -245,7 +245,7 @@ export default async function DocumentServicesPage() {
                     {oathPrice ? `From ${oathPrice}` : 'Quoted upfront'}
                   </p>
                   <p className="mt-2 text-xs leading-relaxed text-taupe">
-                    Final total—including additional signatures, exhibit stamps, document printing,
+                    Final total—including additional signatures, exhibit stamps,
                     or mobile travel—is confirmed directly by staff before your appointment.
                   </p>
                 </div>
@@ -254,7 +254,7 @@ export default async function DocumentServicesPage() {
                     Mobile &amp; Urgent Same-Day
                   </p>
                   <p className="mt-2 font-serif text-xl font-bold text-espresso">
-                    Edmonton, Leduc &amp; Sherwood Park
+                    Edmonton, St. Albert, Leduc &amp; Sherwood Park
                   </p>
                   <p className="mt-2 text-xs leading-relaxed text-taupe">
                     Evening, weekend, and urgent same-day visits are available by arrangement.

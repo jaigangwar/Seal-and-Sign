@@ -30,10 +30,10 @@ const optionalTrimmedString = (max: number) =>
 export const createEnquirySchema = z
   .object({
     serviceType: z.enum(SERVICE_TYPES, {
-      errorMap: () => ({ message: 'Please choose a valid service.' }),
+      error: 'Please choose a valid service.',
     }),
     contactName: z
-      .string({ required_error: 'Please enter your name.' })
+      .string({ error: 'Please enter your name.' })
       .trim()
       .min(2, 'Name must be at least 2 characters.')
       .max(100, 'Name must be 100 characters or fewer.'),
@@ -151,8 +151,52 @@ const nullableHttpsUrl = z.preprocess(
     .optional()
 );
 
+const mediaPath = z.string().trim().max(500).refine((value) => {
+  if (!value) return true;
+  if (/[\\\s\p{Cc}]/u.test(value)) return false;
+  if (value.startsWith('/')) return !value.startsWith('//');
+  if (!value.startsWith('https://')) return false;
+  try {
+    const url = new URL(value);
+    return Boolean(url.hostname) && !url.username && !url.password;
+  } catch {
+    return false;
+  }
+}, 'Use a local media path or a valid HTTPS URL without credentials.');
+const contentItem = z.object({ title: z.string().trim().min(1).max(150), body: z.string().trim().min(1).max(1200) });
+const feedbackItem = z.object({
+  author: z.string().trim().min(1).max(120), quote: z.string().trim().min(1).max(1200),
+  category: z.enum(['mobile','evening-urgent','documents','clients','leaders','mentorship']),
+  role: z.string().trim().max(150).optional(),
+});
+const pageContent = z.object({
+  homeTitle: z.string().trim().max(180).optional(),
+  homeIntro: z.string().trim().max(1200).optional(),
+  documentTitle: z.string().trim().max(150).optional(),
+  hseTitle: z.string().trim().max(150).optional(),
+  personName: z.string().trim().max(150).optional(),
+  personCredentials: z.string().trim().max(150).optional(),
+  personRole: z.string().trim().max(150).optional(),
+  biography: z.string().trim().max(1800).optional(),
+  officeAddress: z.string().trim().max(160).optional(),
+  officeHours: z.string().trim().max(160).optional(),
+  logo: mediaPath.optional(), portrait: mediaPath.optional(), badge: mediaPath.optional(),
+  officePhoto: mediaPath.optional(), coveragePhoto: mediaPath.optional(),
+  documentImage: mediaPath.optional(), hseImage: mediaPath.optional(), corCertificate: mediaPath.optional(),
+  bookingUrl: nullableHttpsUrl,
+  reviews: z.array(feedbackItem).max(60).optional(),
+  recommendations: z.array(feedbackItem).max(40).optional(),
+  faqs: z.array(contentItem).max(20).optional(),
+  homeSections: z.array(contentItem).max(12).optional(),
+  documentSections: z.array(contentItem).max(12).optional(),
+  hseSections: z.array(contentItem).max(12).optional(),
+  hseOfferings: z.array(contentItem).max(20).optional(),
+  aboutSections: z.array(contentItem).max(12).optional(),
+});
+
 export const patchSiteSettingsSchema = z.object({
   version: z.number().int().min(1),
+  pageContent: pageContent.optional(),
   businessName: z.string().trim().min(2).max(100).optional(),
   tagline: z.string().trim().max(160).nullable().optional(),
   contactPhone: z.string().trim().max(25).regex(/^\+?[\d().\s-]+$/).refine(v => countDigits(v) >= 10 && countDigits(v) <= 15, 'Enter a phone number with 10 to 15 digits.').optional(),

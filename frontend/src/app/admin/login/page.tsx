@@ -9,6 +9,7 @@ export default function AdminLoginPage() {
   const router = useRouter();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [passwordVisible, setPasswordVisible] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
@@ -79,15 +80,28 @@ export default function AdminLoginPage() {
             <label htmlFor="admin-password" className="block text-xs font-semibold text-bark">
               Password
             </label>
-            <input
-              id="admin-password"
-              type="password"
-              required
-              autoComplete="current-password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              className="mt-1 w-full rounded-xl border border-hairline bg-ivory px-3.5 py-2.5 text-sm text-espresso focus:border-gold focus:bg-white focus:outline-none"
-            />
+            <div className="relative mt-1">
+              <input
+                id="admin-password"
+                type={passwordVisible ? 'text' : 'password'}
+                required
+                autoComplete="current-password"
+                spellCheck={false}
+                autoCapitalize="none"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                className="min-h-11 w-full rounded-xl border border-hairline bg-ivory py-2.5 pl-3.5 pr-16 text-sm text-espresso focus:border-gold focus:bg-white focus:outline-none [&::-ms-reveal]:hidden"
+              />
+              <button
+                type="button"
+                aria-controls="admin-password"
+                aria-label={passwordVisible ? 'Hide password' : 'Show password'}
+                onClick={() => setPasswordVisible(visible => !visible)}
+                className="absolute inset-y-0 right-1 min-w-12 rounded-lg px-2 text-sm font-semibold text-bark hover:underline focus-visible:outline-2 focus-visible:outline-brass"
+              >
+                {passwordVisible ? 'Hide' : 'Show'}
+              </button>
+            </div>
           </div>
 
           <button

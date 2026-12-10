@@ -1,5 +1,7 @@
 'use client';
 
+import { PageContentEditor } from './PageContentEditor';
+
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
@@ -365,6 +367,7 @@ export function AdminDashboardClient() {
         businessHours: settings.businessHours,
         socialLinks: settings.socialLinks,
         seo: settings.seo,
+        pageContent: settings.pageContent,
       }),
     });
     if (res) {
@@ -1038,6 +1041,7 @@ export function AdminDashboardClient() {
                       <input className="mt-1 block w-full rounded-xl border px-3 py-2" value={settings.businessHours?.[day] || ''} onChange={e => setSettings({...settings, businessHours: {...settings.businessHours, [day]: e.target.value}})} />
                     </label>)}
                 </fieldset>
+                <PageContentEditor settings={settings} onChange={pageContent => setSettings({ ...settings, pageContent })} />
                 <button
                   type="submit"
                   className="mt-2 rounded-full bg-espresso px-6 py-2.5 text-xs font-semibold text-ivory hover:bg-bark"

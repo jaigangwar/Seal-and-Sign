@@ -1,45 +1,44 @@
-import Link from 'next/link';
+'use client';
 
-const reviews = [
-  { name: 'Assis Martyris', age: '4 days ago', quote: 'Prompt and excellent service provided by Prashant. Was very satisfied with the service. Would definitely recommend.' },
-  { name: 'Shyana Dhall', age: '6 days ago', quote: 'Excellent customer service! Prashant is very friendly and helpful. Highly recommend!' },
-  { name: 'A L (Local Guide)', age: '5 weeks ago', quote: 'So quick and he came to our house! Prashant was able to get our affidavit completed within an hour of me messaging him.' },
-  { name: 'David Koch', age: '6 weeks ago', quote: "Needed help on Saturday to witness signing of mom's will, came to our place in 15 minutes after phone call. Professional job for great price." },
-  { name: 'Anh Pham', age: '31 weeks ago', quote: 'Prashant is very professional, efficient, and very accommodating. He agreed to meet up with me at 6:30am on short notice. Highly recommended!' },
-];
+import { useState } from 'react';
+import type { Feedback } from '@/lib/pageContent';
 
-export function ClientReviews({googleUrl}: {googleUrl: string | null}) {
-  if (!googleUrl) return null;
+const googleCategories = [['all', 'All reviews'], ['mobile', 'Mobile visits'], ['evening-urgent', 'Evening and urgent'], ['documents', 'Documents']];
+const linkedInCategories = [['all', 'All recommendations'], ['clients', 'Clients'], ['leaders', 'Safety leaders'], ['mentorship', 'Mentorship']];
 
+export function ClientReviews({ kind, items, sourceUrl }: { kind: 'google' | 'linkedin'; items: Feedback[]; sourceUrl: string | null }) {
+  const [category, setCategory] = useState('all');
+  const [expanded, setExpanded] = useState(false);
+  const google = kind === 'google';
+  if (!items.length) return null;
+  const filtered = category === 'all' ? items : items.filter(item => item.category === category);
+  const shown = category === 'all' && !expanded ? filtered.slice(0, 6) : filtered;
   return (
-    <section id="reviews" aria-labelledby="reviews-title" className="mx-auto max-w-7xl scroll-mt-24 px-4 py-12 sm:px-6 sm:py-16">
-      <div className="flex flex-wrap items-end justify-between gap-5">
-        <div>
-          <h2 id="reviews-title" className="font-serif text-3xl font-bold sm:text-4xl">What Clients Are Saying</h2>
-
-        </div>
-        <a className="text-sm font-semibold underline" href={googleUrl} target="_blank" rel="noreferrer">Read reviews on Google</a>
+    <section id={google ? 'reviews' : 'prashant-recommendations'} className="mx-auto max-w-7xl scroll-mt-24 px-4 py-12 sm:px-6">
+      <h2 className="font-serif text-3xl font-bold sm:text-4xl">{google ? 'What clients say about Seal & Sign' : 'What clients and colleagues say about Prashant'}</h2>
+      <div className="my-5 flex flex-wrap items-center gap-2" aria-label={google ? 'Filter Google reviews' : 'Filter LinkedIn recommendations'} role="group">
+        {(google ? googleCategories : linkedInCategories).map(([value, label]) => (
+          <button key={value} type="button" aria-pressed={category === value} onClick={() => { setCategory(value); setExpanded(false); }}
+            className={`min-h-11 rounded-full border px-4 py-2 text-sm font-semibold ${category === value ? 'border-espresso bg-espresso text-ivory' : 'border-hairline bg-cream text-bark'}`}>{label}</button>
+        ))}
       </div>
-      <div className="mt-6 grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-        {reviews.map(({ name, age, quote }) => (
-          <figure key={name} className="editorial-card flex flex-col rounded-2xl p-5 sm:p-6">
-            <span aria-label="5 out of 5 stars" className="tracking-widest text-brass">★★★★★</span>
-            <blockquote className="my-4 flex-1 leading-relaxed text-bark">“{quote}”</blockquote>
-            <figcaption className="border-t border-hairline pt-3 text-sm">
-              <strong className="block">{name}</strong><span className="text-taupe">{age}</span>
+      <p className="mb-4 text-sm" aria-live="polite">Showing {shown.length} of {filtered.length} {google ? 'Google reviews' : 'LinkedIn recommendations'}</p>
+      <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
+        {shown.map((item, index) => (
+          <figure key={index} className="editorial-card flex min-w-0 flex-col break-words rounded-2xl p-5 sm:p-6">
+            {google && <span aria-label="5 out of 5 stars" className="text-amber-700">★★★★★</span>}
+            <blockquote className="my-4 flex-1 text-sm leading-relaxed">“{item.quote}”</blockquote>
+            <figcaption className="border-t border-slate-400/40 pt-3 text-sm"><strong>{item.author}</strong>
+              {'role' in item && typeof item.role === 'string' && <span className="block">{item.role}</span>}
             </figcaption>
           </figure>
         ))}
       </div>
-      <p className="mt-4 text-xs leading-relaxed text-taupe">
-        These reviews describe client experiences with commissioning services. Seal &amp; Sign is a
-        Commissioner for Oaths, not a Notary Public;{' '}
-        <Link href="/document-services#commissioner-vs-notary" className="font-semibold underline">
-          see what the service can and cannot do
-        </Link>
-        .
-      </p>
-      <p className="mt-4 text-xs text-taupe">Review ages are shown as supplied on December 5, 2026.</p>
+      <div className="mt-6 flex flex-wrap items-center gap-5 text-sm font-bold">
+        {category === 'all' && items.length > 6 && <button type="button" className="rounded-full bg-espresso px-5 py-3 text-ivory" aria-expanded={expanded}
+          onClick={() => setExpanded(!expanded)}>{expanded ? 'Show fewer' : `Show all ${items.length}`}</button>}
+        {sourceUrl && <a href={sourceUrl} className="underline underline-offset-4">{google ? 'View Google Business Profile' : 'View Prashant on LinkedIn'}</a>}
+      </div>
     </section>
   );
 }

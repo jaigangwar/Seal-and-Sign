@@ -21,7 +21,7 @@ import {
 } from '@/lib/format';
 
 interface StickyEnquiryFormProps {
-  mode: 'document' | 'hse';
+  mode: 'document' | 'hse' | 'all';
   settings: SiteSettings;
   services: ServiceItem[];
 }
@@ -39,20 +39,20 @@ const AREA_OPTIONS = [
   'Windermere',
   'Leduc',
   'Sherwood Park',
+  'Mill Woods', 'St. Albert', 'Nisku', 'Spruce Grove', 'Stony Plain', 'Fort Saskatchewan',
   'Other Greater Edmonton',
 ];
 
 const TIMING_OPTIONS: { value: TimingPreference; label: string }[] = [
-  { value: 'weekday_daytime', label: 'Weekday Daytime' },
-  { value: 'evening', label: 'Evening (After Hours)' },
-  { value: 'weekend', label: 'Weekend' },
+  { value: 'evening', label: 'Evening (4 PM – 10 PM)' },
+  { value: 'weekend', label: 'Weekend (4 PM – 10 PM)' },
   { value: 'urgent_same_day', label: 'Urgent Same-Day' },
 ];
 
 export function StickyEnquiryForm({ mode, settings, services }: StickyEnquiryFormProps) {
-  const serviceOptions = services.filter(s => mode === 'document' ? s.serviceType !== 'hse' : ['hse', 'oath_and_hse', 'oath'].includes(s.serviceType))
+  const serviceOptions = services.filter(s => s.isVisible && ['oath', 'hse', 'oath_and_hse'].includes(s.serviceType) && (mode !== 'document' || s.serviceType !== 'hse'))
     .map(s => ({ value: s.serviceType, label: s.displayName }));
-  const defaultService = serviceOptions.find(s => s.value === (mode === 'document' ? 'oath' : 'hse'))?.value ?? serviceOptions[0]?.value;
+  const defaultService = serviceOptions.find(s => s.value === (mode === 'hse' ? 'hse' : 'oath'))?.value ?? serviceOptions[0]?.value;
   const [serviceType, setServiceType] = useState<ServiceType | undefined>(defaultService);
   const [serviceArea, setServiceArea] = useState('');
   const [timingPreference, setTimingPreference] = useState<TimingPreference | ''>('');
@@ -69,9 +69,7 @@ export function StickyEnquiryForm({ mode, settings, services }: StickyEnquiryFor
   // Preserve Idempotency-Key across retries of the exact same payload; regenerate when edited or reset
   const idempotencyKeyRef = useRef<string>(generateUuid());
   const submittedPayload = useRef('');
-  const [formToken, setFormToken] = useState('');
-  const [verificationError, setVerificationError] = useState('');
-  const [tokenAttempt, setTokenAttempt] = useState(0);
+  const [retryAt, setRetryAt] = useState(0);
   useEffect(() => {
     const focusFormForHash = () => {
       if (window.location.hash === '#enquiry-form') {
@@ -84,24 +82,15 @@ export function StickyEnquiryForm({ mode, settings, services }: StickyEnquiryFor
   }, []);
 
   useEffect(() => {
-    if (receipt) return;
-    const controller = new AbortController();
-    setVerificationError('');
-    setFormToken('');
-    async function loadToken() {
-      const res = await fetch('/api/v1/enquiries/form-token', { cache: 'no-store', signal: controller.signal });
-      if (res.status === 429) throw new Error('Please retry verification in ' + Math.max(1, Math.ceil(Number(res.headers.get('Retry-After') || 900) / 60)) + ' minute(s).');
-      if (!res.ok) throw new Error();
-      const data = await res.json();
-      if (!data.formToken) throw new Error();
-      if (controller.signal.aborted) return;
-      setFormToken(data.formToken);
-    }
-    loadToken().catch(err => {
-      if (!controller.signal.aborted) setVerificationError(err.message?.startsWith('Please retry') ? err.message : 'Unable to verify this form. Retry or contact us directly.');
-    });
-    return () => controller.abort();
-  }, [receipt, tokenAttempt]);
+    if (!retryAt) return;
+    const timer = window.setTimeout(() => setRetryAt(0), Math.max(0, retryAt - Date.now()));
+    return () => window.clearTimeout(timer);
+  }, [retryAt]);
+
+  function waitForRetry(response: Response) {
+    const seconds = Number(response.headers.get('Retry-After'));
+    setRetryAt(Date.now() + (seconds > 0 ? seconds : 60) * 1000);
+  }
 
   function validateLocally(): Record<string, string> {
     const errs: Record<string, string> = {};
@@ -128,7 +117,6 @@ export function StickyEnquiryForm({ mode, settings, services }: StickyEnquiryFor
     if (trimmedMessage.length > 0 && (trimmedMessage.length < 10 || trimmedMessage.length > 1500)) {
       errs.message = 'If included, your note must be between 10 and 1500 characters.';
     }
-    if (!formToken) errs.formToken = verificationError || 'Preparing the form. Please try again in a moment.';
     return errs;
   }
 
@@ -143,7 +131,7 @@ export function StickyEnquiryForm({ mode, settings, services }: StickyEnquiryFor
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     const form = e.currentTarget as HTMLFormElement;
-    if (submitting || !serviceType) return;
+    if (submitting || retryAt > Date.now() || !serviceType) return;
     setBannerError(null);
     const localErrors = validateLocally();
     if (Object.keys(localErrors).length > 0) {
@@ -171,8 +159,18 @@ export function StickyEnquiryForm({ mode, settings, services }: StickyEnquiryFor
       submittedPayload.current = fingerprint;
       idempotencyKeyRef.current = generateUuid();
     }
-    if (formToken) payload.formToken = formToken;
     try {
+      const verification = await fetch('/api/v1/enquiries/form-token', { cache: 'no-store' });
+      if (verification.status === 429) {
+        waitForRetry(verification);
+        return;
+      }
+      const token = verification.ok ? await verification.json() : null;
+      if (!token?.formToken) {
+        showSubmissionError('We could not verify your enquiry. Your entries are still here. Please try submitting again.');
+        return;
+      }
+      payload.formToken = token.formToken;
       const res = await fetch(`${API_BASE}/api/v1/enquiries`, {
         method: 'POST',
         headers: {
@@ -191,7 +189,10 @@ export function StickyEnquiryForm({ mode, settings, services }: StickyEnquiryFor
       }
 
       if (res.status === 422 && data.fields) {
-        if (data.fields.formToken) setTokenAttempt(n => n + 1);
+        if (data.fields.formToken) {
+          showSubmissionError('Verification expired. Your entries are still here. Please submit again.');
+          return;
+        }
         setFieldErrors(data.fields);
         const firstField = form.elements.namedItem(Object.keys(data.fields)[0]);
         if (firstField instanceof HTMLElement) {
@@ -204,8 +205,7 @@ export function StickyEnquiryForm({ mode, settings, services }: StickyEnquiryFor
       }
 
       if (res.status === 429) {
-        const seconds = Number(res.headers.get('Retry-After'));
-        showSubmissionError(seconds > 0 ? `Please retry in ${Math.ceil(seconds / 60)} minute(s), or contact us directly.` : 'Please retry later or contact us directly.');
+        waitForRetry(res);
         return;
       }
 
@@ -255,16 +255,16 @@ export function StickyEnquiryForm({ mode, settings, services }: StickyEnquiryFor
       <div className="flex items-center justify-between gap-2">
         <span className="inline-flex items-center gap-1.5 rounded-full border border-gold/30 bg-ivory px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.14em] text-brass">
           <span className="h-1.5 w-1.5 rounded-full bg-gold" />
-          {mode === 'document' ? 'Document Enquiry' : 'Employer HSE Enquiry'}
+          {mode === 'all' ? 'Service Enquiry' : mode === 'document' ? 'Document Enquiry' : 'Employer HSE Enquiry'}
         </span>
         <span className="text-xs font-medium text-stone">By Arrangement</span>
       </div>
 
       <h2 className="mt-3 font-serif text-2xl font-bold tracking-tight text-espresso">
-        {mode === 'document' ? 'Request Commissioning or Printing' : 'Discuss Your Workplace Safety'}
+        {mode === 'all' ? 'Send a service enquiry' : mode === 'document' ? 'Request oath commissioning' : 'Discuss your workplace safety'}
       </h2>
       <p className="mt-1.5 text-sm leading-relaxed text-taupe">
-        {mode === 'document'
+        {mode !== 'hse'
           ? 'Share your preferred area and timing. Staff confirm exact scheduling, meeting point, and total fee directly.'
           : 'Tell us about your team size or COR/SECOR priorities. We follow up promptly to scope your engagement.'}
       </p>
@@ -326,13 +326,7 @@ export function StickyEnquiryForm({ mode, settings, services }: StickyEnquiryFor
           </button>
         </div>
       ) : (
-        <form onSubmit={handleSubmit} onBlur={() => {
-          if (Object.keys(fieldErrors).length) {
-            const next = validateLocally();
-            setFieldErrors(next);
-            if (!Object.keys(next).length) setBannerError(null);
-          }
-        }} noValidate className="mt-5"><fieldset disabled={submitting} className="min-w-0 space-y-4">
+        <form onSubmit={handleSubmit} noValidate className="mt-5"><fieldset disabled={submitting} className="min-w-0 space-y-4">
 
 
           {!serviceOptions.length && <p role="status">No services are available for online enquiry. Please contact us directly.</p>}
@@ -347,6 +341,7 @@ export function StickyEnquiryForm({ mode, settings, services }: StickyEnquiryFor
                 return (
                   <button
                     key={opt.value}
+                    data-service-type={opt.value}
                     aria-pressed={active}
                     type="button"
                     onClick={() => {
@@ -511,7 +506,7 @@ export function StickyEnquiryForm({ mode, settings, services }: StickyEnquiryFor
 
             <div>
               <label htmlFor={`msg-${mode}`} className="block text-xs font-semibold text-bark">
-                {mode === 'document' ? 'Document Type / Brief Note (Optional)' : 'Workplace Scope / Goals (Optional)'}
+                {serviceType === 'oath' ? 'Document Type / Brief Note (Optional)' : 'Workplace Scope / Goals (Optional)'}
               </label>
               <textarea
                 id={`msg-${mode}`}
@@ -541,7 +536,9 @@ export function StickyEnquiryForm({ mode, settings, services }: StickyEnquiryFor
             </div>
           </div>
 
-          {verificationError && <p role="alert" className="text-sm text-red-800">{verificationError} <button className="underline" type="button" onClick={() => setTokenAttempt(n => n + 1)}>Retry verification</button></p>}
+          {retryAt > 0 && <p role="status" className="text-sm text-bark">
+            Too many recent requests. Please submit again after {new Date(retryAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', second: '2-digit' })}. Your entries are still here.
+          </p>}
 
           {bannerError && (
             <div
@@ -556,7 +553,7 @@ export function StickyEnquiryForm({ mode, settings, services }: StickyEnquiryFor
           )}
           <button
             type="submit"
-            disabled={submitting || !serviceOptions.length}
+            disabled={submitting || retryAt > 0 || !serviceOptions.length}
             className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-espresso px-6 py-3.5 text-sm font-semibold text-ivory shadow-sm transition hover:bg-bark disabled:cursor-not-allowed disabled:opacity-60"
           >
             {submitting ? 'Sending Enquiry…' : 'Submit Enquiry Request'}

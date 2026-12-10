@@ -1,8 +1,9 @@
 'use client';
 
+import { getPageContent } from '@/lib/pageContent';
 import { useState } from 'react';
 import { Plus, X, Phone } from 'lucide-react';
-import { HOME_FAQS, type SiteSettings } from '@/lib/defaults';
+import { type SiteSettings } from '@/lib/defaults';
 import { cleanPhoneHref } from '@/lib/format';
 
 interface FaqAccordionProps {
@@ -10,8 +11,10 @@ interface FaqAccordionProps {
 }
 
 export function FaqAccordion({ settings }: FaqAccordionProps) {
+  const items = getPageContent(settings).faqs;
   const [openIndex, setOpenIndex] = useState<number>(0);
 
+  if (!items.length) return null;
   return (
     <section id="faq" className="mx-auto mt-24 max-w-7xl scroll-mt-24 px-4 sm:px-6">
       <div className="grid items-start gap-8 lg:grid-cols-12">
@@ -47,11 +50,11 @@ export function FaqAccordion({ settings }: FaqAccordionProps) {
 
         {/* Right accordion items */}
         <div className="space-y-3 lg:col-span-8">
-          {HOME_FAQS.map((item, idx) => {
+          {items.map(({ title: q, body: a }, idx) => {
             const isOpen = openIndex === idx;
             const panelId = `faq-panel-${idx}`;
             return (
-              <div key={item.q} className="editorial-card rounded-2xl transition">
+              <div key={q} className="editorial-card rounded-2xl transition">
                 <h3>
                   <button
                     type="button"
@@ -60,7 +63,7 @@ export function FaqAccordion({ settings }: FaqAccordionProps) {
                     onClick={() => setOpenIndex(isOpen ? -1 : idx)}
                     className="flex w-full items-center justify-between gap-4 px-6 py-5 text-left"
                   >
-                    <span className="text-base font-semibold text-espresso">{item.q}</span>
+                    <span className="text-base font-semibold text-espresso">{q}</span>
                     <span
                       className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full border transition ${
                         isOpen
@@ -74,7 +77,7 @@ export function FaqAccordion({ settings }: FaqAccordionProps) {
                 </h3>
                 {isOpen && (
                   <div id={panelId} className="px-6 pb-6 text-sm leading-relaxed text-taupe">
-                    {item.a.replace('{phone}', settings.contactPhone).replace('{email}', settings.contactEmail)}
+                    {a.replace('{phone}', settings.contactPhone).replace('{email}', settings.contactEmail)}
                   </div>
                 )}
               </div>

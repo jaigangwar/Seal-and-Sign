@@ -3,12 +3,13 @@ import Link from 'next/link';
 import { fetchSiteSettings } from '@/lib/api';
 import { Navbar } from '@/components/Navbar';
 import { Footer } from '@/components/Footer';
+import { createPageMetadata } from '@/lib/siteMetadata';
 
-export const metadata: Metadata = {
-  title: 'Privacy Policy (Alberta PIPA)',
-  description:
-    'How Seal & Sign collects, uses, and protects your personal information under Alberta Personal Information Protection Act (PIPA).',
-};
+export const metadata: Metadata = createPageMetadata(
+  'Privacy Policy (Alberta PIPA)',
+  'How Seal & Sign collects, uses, and protects your personal information under Alberta Personal Information Protection Act (PIPA).',
+  '/privacy',
+);
 
 export default async function PrivacyPage() {
   const settings = await fetchSiteSettings();
@@ -48,8 +49,8 @@ export default async function PrivacyPage() {
               </h2>
               <p className="mt-2">
                 Your contact information is used solely to follow up on your enquiry, confirm
-                appointment timing, location, and fees, and deliver the requested commissioning,
-                printing, or workplace HSE consulting service.
+                appointment timing, location, and fees, and deliver the requested commissioning
+                or workplace HSE consulting service.
               </p>
             </section>
 

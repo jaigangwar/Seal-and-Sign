@@ -18,3 +18,23 @@ test('optional and zero prices are distinct', () => {
   assert.equal(helpers.formatCadFromCents(0),'CAD $0');
   assert.equal(helpers.formatCadFromCents(2550),'CAD $25.50');
 });
+
+const siteMetadataSource = fs.readFileSync(require.resolve('../src/lib/siteMetadata.ts'), 'utf8');
+const siteMetadataJs = ts.transpileModule(siteMetadataSource, {compilerOptions:{module:ts.ModuleKind.CommonJS}}).outputText;
+const siteMetadata = {};
+new Function('exports', siteMetadataJs)(siteMetadata);
+
+test('site metadata uses one configured canonical origin and rejects paths', () => {
+  const original = process.env.NEXT_PUBLIC_SITE_URL;
+  try {
+    delete process.env.NEXT_PUBLIC_SITE_URL;
+    assert.equal(siteMetadata.getSiteUrl(),'https://sealsignoaths.ca');
+    process.env.NEXT_PUBLIC_SITE_URL = 'https://example.ca/';
+    assert.equal(siteMetadata.getSiteUrl(),'https://example.ca');
+    process.env.NEXT_PUBLIC_SITE_URL = 'https://example.ca/path';
+    assert.throws(() => siteMetadata.getSiteUrl(), /absolute HTTP or HTTPS origin/);
+  } finally {
+    if (original === undefined) delete process.env.NEXT_PUBLIC_SITE_URL;
+    else process.env.NEXT_PUBLIC_SITE_URL = original;
+  }
+});

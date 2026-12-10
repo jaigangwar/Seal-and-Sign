@@ -26,6 +26,7 @@ function serializeSiteSettings(row: Record<string, any>) {
     contactPhone: row.contact_phone,
     contactEmail: row.contact_email,
     serviceAreaText: row.service_area_text,
+    pageContent: row.page_content,
     businessHours: row.business_hours,
     socialLinks: {
       facebook: row.facebook_url,
@@ -113,6 +114,7 @@ contentRouter.patch('/site-settings', requireStaff, requireOwner, async (req, re
            linkedin_url = $9,
            seo_meta_title = $10,
            seo_meta_description = $11,
+           page_content = $13::jsonb,
            version = version + 1,
            updated_at = NOW()
        WHERE id = 1 AND version = $12
@@ -130,6 +132,7 @@ contentRouter.patch('/site-settings', requireStaff, requireOwner, async (req, re
         d.seo?.metaTitle !== undefined ? d.seo.metaTitle : cur.seo_meta_title,
         d.seo?.metaDescription !== undefined ? d.seo.metaDescription : cur.seo_meta_description,
         d.version,
+        JSON.stringify(d.pageContent ?? cur.page_content),
       ]
     );
 

@@ -131,3 +131,36 @@ CREATE TABLE IF NOT EXISTS enquiry_form_tokens (
 CREATE INDEX IF NOT EXISTS idx_enquiry_form_tokens_expiry ON enquiry_form_tokens(expires_at);
 CREATE TABLE IF NOT EXISTS portal_schema (version INTEGER PRIMARY KEY);
 INSERT INTO portal_schema VALUES (3) ON CONFLICT DO NOTHING;
+
+-- Add the supplied public profiles to existing installations once, preserving later staff edits.
+WITH first_application AS (
+  INSERT INTO portal_schema VALUES (4) ON CONFLICT DO NOTHING RETURNING version
+)
+UPDATE site_settings
+SET google_business_url = COALESCE(google_business_url, 'https://share.google/1kTCw4BTJwhtQhWJA'),
+    linkedin_url = COALESCE(linkedin_url, 'https://www.linkedin.com/in/prashant-sharma-crsp-ncso-css/'),
+    version = version + 1,
+    updated_at = NOW()
+WHERE id = 1 AND (google_business_url IS NULL OR linkedin_url IS NULL)
+  AND EXISTS (SELECT 1 FROM first_application);
+
+-- Retire the printing offer without changing historical enquiries or their service codes.
+WITH revision AS (
+  INSERT INTO portal_schema VALUES (5) ON CONFLICT DO NOTHING RETURNING version
+), retired_services AS (
+  UPDATE services SET is_visible = FALSE, version = version + 1
+  WHERE service_type IN ('printing', 'printing_and_oath') AND is_visible
+    AND EXISTS (SELECT 1 FROM revision)
+)
+UPDATE site_settings
+SET tagline = 'Commissioner for Oaths & Health & Safety Consultant in Edmonton & the Greater Edmonton Area',
+    service_area_text = 'Edmonton, Mill Woods, Sherwood Park, St. Albert, Leduc, Nisku, Spruce Grove, Stony Plain & Fort Saskatchewan',
+    business_hours = (SELECT jsonb_object_agg(day, '4:00 PM – 10:00 PM, by appointment'::text)
+                      FROM unnest(ARRAY['monday','tuesday','wednesday','thursday','friday','saturday','sunday']) AS days(day)),
+    seo_meta_description = 'Commissioner for Oaths in Greater Edmonton, 4 PM to 10 PM by appointment. Mobile visits and workplace health and safety consulting across Alberta.',
+    version = version + 1,
+    updated_at = NOW()
+WHERE id = 1 AND EXISTS (SELECT 1 FROM revision);
+
+ALTER TABLE site_settings ADD COLUMN IF NOT EXISTS page_content JSONB NOT NULL DEFAULT '{}';
+INSERT INTO portal_schema VALUES (6) ON CONFLICT DO NOTHING;

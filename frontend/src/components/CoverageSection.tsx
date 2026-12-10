@@ -1,24 +1,28 @@
 'use client';
 
 import { useState } from 'react';
+import Image from 'next/image';
 import { MapPin, Check, Building2, Home } from 'lucide-react';
 import { SERVICE_AREAS } from '@/lib/defaults';
 import { formatCadFromCents } from '@/lib/format';
 
 interface CoverageSectionProps {
   oathStartingPriceCents: number | null;
+  image: string;
 }
 
-export function CoverageSection({ oathStartingPriceCents }: CoverageSectionProps) {
+export function CoverageSection({ oathStartingPriceCents, image }: CoverageSectionProps) {
   const [selected, setSelected] = useState<string>('Edmonton');
   const startingPrice = formatCadFromCents(oathStartingPriceCents);
 
   return (
     <section id="coverage" className="mx-auto mt-20 max-w-7xl scroll-mt-24 px-4 sm:px-6">
-      <div className="overflow-hidden rounded-[2rem] bg-espresso px-6 py-12 text-ivory shadow-elevated sm:px-12 sm:py-16">
-        <div className="grid items-center gap-10 lg:grid-cols-12">
-          {/* Left editorial copy */}
-          <div className="lg:col-span-5">
+      <div className="overflow-hidden rounded-[2rem] bg-espresso text-ivory shadow-elevated">
+        <div className="grid items-center gap-10 px-6 py-12 sm:px-12 sm:py-16 lg:grid-cols-12">
+          {image && <Image src={image} unoptimized width={1000} height={658}
+            alt={image === '/alberta-legislature-spring.jpg' ? 'The Alberta Legislature Building in Edmonton in spring' : 'Greater Edmonton service area'}
+            className="block h-auto w-full max-w-[500px] justify-self-center rounded-2xl lg:col-span-5" />}
+          <div className={image ? 'lg:col-span-7' : 'lg:col-span-12'}>
             <span className="inline-flex items-center gap-2 rounded-full border border-ivory/15 bg-ivory/10 px-3.5 py-1.5 text-[11px] font-semibold uppercase tracking-[0.16em] text-sand">
               <span className="h-1.5 w-1.5 rounded-full bg-gold" />
               Direct Mobility Service
@@ -52,12 +56,11 @@ export function CoverageSection({ oathStartingPriceCents }: CoverageSectionProps
             </ul>
           </div>
 
-          {/* Right interactive area selector */}
-          <div className="lg:col-span-7">
+          <div className="lg:col-span-12">
             <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-ivory/65">
               Primary Service Regions • Select an Area
             </p>
-            <div className="mt-4 grid gap-3 sm:grid-cols-2">
+            <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
               {SERVICE_AREAS.map((area, idx) => {
                 const isActive = selected === area.name;
                 const isWide = idx === SERVICE_AREAS.length - 1;
@@ -74,7 +77,7 @@ export function CoverageSection({ oathStartingPriceCents }: CoverageSectionProps
                     aria-pressed={isActive}
                     onClick={() => setSelected(area.name)}
                     className={`flex items-center gap-4 rounded-2xl border p-4 text-left transition ${
-                      isWide ? 'sm:col-span-2' : ''
+                      isWide ? 'sm:col-span-2 xl:col-span-1' : ''
                     } ${
                       isActive
                         ? 'border-gold bg-ivory/10 shadow-sm'
@@ -99,9 +102,9 @@ export function CoverageSection({ oathStartingPriceCents }: CoverageSectionProps
               })}
             </div>
 
-            <div className="mt-5 rounded-xl border-l-2 border-gold bg-ivory/[0.05] px-4 py-3.5 text-xs leading-relaxed text-ivory/80">
+            <div aria-live="polite" className="mt-5 rounded-xl border-l-2 border-gold bg-ivory/[0.05] px-4 py-3.5 text-xs leading-relaxed text-ivory/80">
               <strong className="text-ivory">Transparent Travel Fee Policy ({selected}):</strong>{' '}
-              Mobile travel fees depend on distance and timing. Total fees—including printing or
+              Mobile travel fees depend on distance and timing. Total fees—including
               after-hours travel—are always agreed with you before confirming any appointment.
             </div>
           </div>

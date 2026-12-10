@@ -1,92 +1,62 @@
+import { getPageContent } from '@/lib/pageContent';
+import { EditableSections } from '@/components/EditableSections';
+import { officeDirections } from '@/lib/pageContent';
+import { ClientReviews } from '@/components/ClientReviews';
 import type { Metadata } from 'next';
-import Link from 'next/link';
+import Image from 'next/image';
 import { Footer } from '@/components/Footer';
 import { Navbar } from '@/components/Navbar';
-import { fetchSiteSettings } from '@/lib/api';
+import { fetchProfile, fetchSiteSettings } from '@/lib/api';
+import { ContactActions } from '@/components/ContactActions';
+import { createPageMetadata } from '@/lib/siteMetadata';
 
-export const metadata: Metadata = {
-  title: 'About Us | Prashant Sharma',
-  description: 'Meet Prashant Sharma, the owner of Seal & Sign in Greater Edmonton. Explore his safety credentials, field experience and community work.',
-};
-
-const credentials = [
-  ['Canadian Registered Safety Professional (CRSP)', 'Board of Canadian Registered Safety Professionals', 'March 2019'],
-  ['National Construction Safety Officer (NCSO)', 'Alberta Construction Safety Association'],
-  ['Construction Safety Specialist (CSS)', 'BC Construction Safety Alliance', 'May 2015'],
-  ['Certified Health and Safety Auditor', 'Energy Safety Canada', 'November 2019'],
-  ['Incident Command System 100', 'Government of Alberta', 'July 2015'],
-  ['COVID-19 coursework', 'World Health Organization', 'April 2020'],
-  ['Common Safety Orientation', 'Energy Safety Canada'],
-  ['Confined Space Entry and Monitor', 'Energy Safety Canada'],
-  ['Ground Disturbance Level II – Alberta', 'Alberta Construction Safety Association'],
-  ['Mine Supervisor Education Program', 'Alberta Mine Safety Association'],
-];
-
-const courses = [
-  ['Field safety', 'CSTS 2020, confined space, fall protection, H2S Alive, back injury prevention, hazard management, NORMS and Oil Sand Safety Association training.'],
-  ['Leadership and instruction', 'Leadership in Safety Excellence, Basic Instructional Technique, WHMIS Train the Trainer, Syncrude LPS Leadership Training and Leadership Loss Prevention Self-Assessment.'],
-  ['Auditing and administration', 'Auditors Training Program, Peer Auditor, construction safety administration, I-CAB, Legislation Awareness, Prime Contractor and Principles of Health and Safety.'],
-  ['Emergency response and service', 'Basic Emergency Management, Incident Command System 100, Standard First Aid and CPR, and ProServe.'],
-];
+export const metadata: Metadata = createPageMetadata(
+  'About Prashant Sharma',
+  'Meet Prashant Sharma, the owner of Seal & Sign in Greater Edmonton. Explore his safety credentials, field experience and community work.',
+  '/about',
+);
 
 export default async function AboutPage() {
-  const settings = await fetchSiteSettings();
+  const [settings, profile] = await Promise.all([fetchSiteSettings(), fetchProfile()]);
+  const content = getPageContent(settings);
   return (
     <>
       <Navbar settings={settings} />
       <main id="main-content" tabIndex={-1} className="mx-auto max-w-6xl px-4 py-10 sm:px-6 sm:py-16">
-        <section className="grid overflow-hidden rounded-3xl border border-hairline bg-cream md:grid-cols-[3fr_2fr]">
-          <div className="p-6 sm:p-10">
-            <p className="text-sm font-semibold text-brass">About Us</p>
-            <h1 className="mt-3 font-serif text-4xl font-bold tracking-tight sm:text-6xl">Prashant Sharma</h1>
-            <p className="mt-3 font-medium text-bark">Owner, Seal &amp; Sign · Greater Edmonton, Alberta</p>
-            <p className="mt-5 max-w-prose leading-relaxed text-taupe">
-              Prashant works with individuals and families who need documents commissioned or printed, and with employers who need help managing workplace safety. His safety experience covers petroleum retail sites, industrial turnarounds and construction projects across Western Canada.
-            </p>
-            <a className="mt-5 inline-block font-semibold text-bark underline decoration-gold underline-offset-4" href="https://www.linkedin.com/in/prashant-sharma-crsp-ncso-css/">Prashant’s professional profile on LinkedIn</a>
-          </div>
-          <div className="bg-espresso p-6 text-ivory sm:p-10">
-            <h2 className="font-serif text-2xl font-bold">Field experience</h2>
-            <ul className="mt-4 list-disc space-y-3 pl-5 leading-relaxed">
-              <li>Safety coordination during the conversion of 51 Husky retail locations to Federated Co-operatives branding.</li>
-              <li>Site safety support during Cenovus Travel Centre upgrades.</li>
-              <li>Industrial turnaround work at Yara Belle Plaine.</li>
-            </ul>
+        <section className="flex flex-col items-start gap-6 rounded-3xl border border-hairline bg-cream p-6 sm:flex-row sm:gap-8 sm:p-10">
+          {content.portrait && <Image src={content.portrait} unoptimized priority alt={content.personName} width={180} height={180} className="h-auto w-32 shrink-0 rounded-2xl sm:w-[180px]" />}
+          <div className="min-w-0 break-words">
+            <h1 className="font-serif text-4xl font-bold tracking-tight sm:text-5xl lg:text-6xl">{content.personName}</h1>
+            <p className="mt-3 text-taupe">{content.personRole}</p>
+            {(content.badge || content.personCredentials) && <div className="mt-5 flex flex-wrap items-center gap-4">
+              {content.badge && <Image src={content.badge} unoptimized alt={content.badge === '/CRSP.png' ? 'Canadian Registered Safety Professional (CRSP) badge' : 'Professional designation badge'} width={88} height={88} className="h-auto w-[88px]" />}
+              {content.personCredentials && <p className="font-semibold text-bark">{content.personCredentials}</p>}
+            </div>}
+            <p className="mt-5 max-w-prose leading-relaxed text-taupe">{content.biography}</p>
+            {settings.socialLinks.linkedin && <a className="mt-5 inline-block font-semibold text-bark underline decoration-gold underline-offset-4" href={settings.socialLinks.linkedin}>View professional profile on LinkedIn</a>}
           </div>
         </section>
 
-        <section className="mt-12">
-          <h2 className="font-serif text-3xl font-bold">Designations, certificates and training</h2>
-          <p className="mt-2 text-taupe">Prashant lists the following on his professional profile. Dates indicate when a credential was issued.</p>
-          <dl className="mt-5 grid gap-x-8 sm:grid-cols-2">
-            {credentials.map(([name, issuer, issued]) => (
-              <div key={name} className="border-t border-hairline py-4">
-                <dt className="font-semibold text-espresso">{name}</dt>
-                <dd className="mt-1 text-sm leading-relaxed text-taupe">{issuer}{issued && ` · ${issued}`}</dd>
-              </div>
-            ))}
-          </dl>
-        </section>
-
-        <section className="mt-10 rounded-3xl border border-hairline bg-cream p-6 sm:p-8">
-          <h2 className="font-serif text-3xl font-bold">Education and courses</h2>
-          <p className="mt-3 text-taupe">Prashant’s education includes studies at Ryerson University, now Toronto Metropolitan University. His professional coursework spans the following areas.</p>
-          <dl className="mt-5 grid gap-6 sm:grid-cols-2">
-            {courses.map(([area, training]) => (
-              <div key={area}><dt className="font-semibold">{area}</dt><dd className="mt-1 leading-relaxed text-taupe">{training}</dd></div>
-            ))}
-          </dl>
-        </section>
-
-        <section className="mt-12 max-w-3xl">
-          <h2 className="font-serif text-3xl font-bold">Mentorship and community work</h2>
-          <p className="mt-3 leading-relaxed text-taupe">Prashant has mentored occupational health and safety students at NAIT and internationally trained professionals through the Edmonton Region Immigrant Employment Council.</p>
-          <p className="mt-3 leading-relaxed text-taupe">His committee work includes the Alberta Construction Safety Association’s Edmonton Regional Safety Committee and the Ontario Petroleum Contractors Association’s POST Advisory Committee. He has also supported community meal distribution with Sanatan Seva Mission.</p>
-          <div className="mt-6 flex flex-wrap gap-x-6 gap-y-3 font-semibold text-bark underline decoration-gold underline-offset-4">
-            <Link href="/document-services">Document services</Link><Link href="/hse-consulting">Workplace HSE consulting</Link>
-            {settings.socialLinks.google && <Link href="/#reviews">Read client reviews</Link>}
+        <section aria-labelledby="office-title" className={`mt-10 grid items-center gap-6 ${content.officePhoto ? 'sm:grid-cols-2 sm:gap-10' : ''}`}>
+          {content.officePhoto && <figure>
+            <Image src={content.officePhoto} unoptimized width={960} height={720} sizes="(min-width: 1152px) 540px, (min-width: 640px) 48vw, 100vw"
+              alt="Desk, printer and visitor chair in the Seal & Sign home office" className="h-auto w-full rounded-2xl" />
+            {content.officePhoto === "/edmonton-home-office.jpg" && <figcaption className="mt-2 text-xs text-taupe">
+              Photo from the <a className="underline underline-offset-2" href="https://www.yelp.ca/biz_photos/seal-and-sign-oath-services-edmonton-2?select=oe6wWolkTSWXjfmxsZnkWQ">Seal &amp; Sign business listing</a>.
+            </figcaption>}
+          </figure>}
+          <div>
+            <h2 id="office-title" className="font-serif text-3xl font-bold">Edmonton home office</h2>
+            <address className="mt-3 not-italic text-taupe">{content.officeAddress}</address>
+            <a href={officeDirections(content.officeAddress)} className="mt-2 inline-block text-sm font-semibold text-bark underline decoration-gold underline-offset-4">Get directions</a>
+            <p className="mt-5 leading-relaxed text-taupe">{content.officeHours}</p>
+            <ContactActions settings={settings} />
           </div>
         </section>
+
+        <div className="mt-10"><EditableSections items={content.aboutSections} /></div>
+        <div className="mt-8"><EditableSections items={Object.values(profile).flat().map(item => ({ title: item.title, body: [item.organisation, item.year, item.summary].filter(Boolean).join(" · ") }))} /></div>
+        <ClientReviews kind="linkedin" items={content.recommendations} sourceUrl={settings.socialLinks.linkedin} />
       </main>
       <Footer settings={settings} />
     </>

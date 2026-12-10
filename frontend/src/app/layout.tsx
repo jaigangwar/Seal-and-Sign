@@ -3,6 +3,9 @@ import { Playfair_Display, Plus_Jakarta_Sans } from 'next/font/google';
 import './globals.css';
 import { fetchSiteSettings } from '@/lib/api';
 import { JsonLd } from '@/components/JsonLd';
+import { contentFields } from '@/lib/pageContent';
+import { DEFAULT_SITE_SETTINGS } from '@/lib/defaults';
+import { getSiteUrl } from '@/lib/siteMetadata';
 
 const playfair = Playfair_Display({
   subsets: ['latin'],
@@ -20,18 +23,19 @@ const jakarta = Plus_Jakarta_Sans({
 });
 
 export async function generateMetadata(): Promise<Metadata> {
-  const settings = await fetchSiteSettings().catch(() => null);
-  if (!settings) return { title: "Seal & Sign" };
+  const settings = await fetchSiteSettings().catch(() => DEFAULT_SITE_SETTINGS);
   const title =
     settings.seo.metaTitle ||
     `${settings.businessName} | Commissioner for Oaths & HSE Consulting Edmonton`;
   const description =
     settings.seo.metaDescription ||
-    'Alberta Commissioner for Oaths, document printing, and workplace HSE & COR/SECOR consulting across Greater Edmonton. Evenings & weekends by arrangement.';
-  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000';
+    'Alberta Commissioner for Oaths, and workplace HSE & COR/SECOR consulting across Greater Edmonton. Evenings & weekends by arrangement.';
+  const siteUrl = getSiteUrl();
+  const socialImage = '/alberta-legislature-spring.jpg';
 
   return {
     metadataBase: new URL(siteUrl),
+    icons: { icon: settings.pageContent?.logo === undefined ? contentFields.logo : settings.pageContent.logo || [] },
     title: {
       default: title,
       template: `%s | ${settings.businessName}`,
@@ -43,6 +47,14 @@ export async function generateMetadata(): Promise<Metadata> {
       type: 'website',
       locale: 'en_CA',
       siteName: settings.businessName,
+      url: '/',
+      images: [socialImage],
+    },
+    twitter: {
+      card: 'summary_large_image',
+      title,
+      description,
+      images: [socialImage],
     },
     robots: {
       index: true,
